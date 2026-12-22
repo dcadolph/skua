@@ -1,0 +1,605 @@
+import CoreLocation
+import SwiftUI
+
+// ContentView is the app: an animated sky with swipeable pages on top.
+struct ContentView: View {
+    @StateObject private var store = WeatherStore()
+    @StateObject private var location = LocationProvider()
+    @StateObject private var layout = LayoutStore()
+    @StateObject private var places = PlacesStore()
+    @StateObject private var plans = PlansStore()
+    @StateObject private var calendar = CalendarStore()
+    @StateObject private var style = StyleStore()
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(VoiceChoice.key) private var level = VoiceChoice.standard
+    @State private var page = 0
+    // textSize is the reader's text size.
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var scrub: Int?
+    @State private var showLayout = false
+    @State private var showPlaces = false
+    @State private var showSettings = false
+    #if DEBUG
+    // showPlanShot opens the new plan sheet for a -SkuaShotSheet plan capture,
+    // whatever cards the layout shows.
+    @State private var showPlanShot = false
+    #endif
+    // showBuilder opens the complication builder at launch for a debug
+    // capture given -SkuaShotBuilder.
+    @State private var showBuilder = ContentView.builderShot != nil
+    @State private var heroWidth: CGFloat = 320
+    @State private var scrubHorizontal: Bool?
+    @State private var stormComps: [ComponentInstance] = (layoutPresets.first { $0.id == "storm" } ?? layoutPresets[0]).build()
+
+    var body: some View {
+        ZStack {
+            if let light = Theme.active.light {
+                light.background.ignoresSafeArea()
+            } else {
+                SkyView(scene: skyScene, glow: Theme.glow)
+            }
+            TabView(selection: $page) {
+                today.tag(0)
+                RadarPane(store: store, bottomInset: 58).tag(1)
+                SkuaTab(store: store, level: $level).tag(2)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .id(style.token)
+            if Theme.isLight {
+                statusSky
+            }
+            VStack {
+                Spacer()
+                tabBar
+            }
+        }
+        .task {
+            store.outings = { [calendar, plans] in (calendar.events, plans.plans) }
+            if !Self.recordedShoot {
+                CloudSync.start()
+            }
+            SharedStore.shareUnits()
+            WatchLink.shared.start()
+            AlertPresenter.install()
+            if !Self.quietLaunch {
+                location.request()
+                Notifier.requestPermission()
+                calendar.request()
+            } else if Self.askAlerts {
+                Notifier.requestPermission()
+                #if DEBUG
+                RainAlert.forgetForCapture()
+                #endif
+            }
+            await store.load(level: level, next: calendar.nextEvent)
+            #if DEBUG
+            await WidgetGallery.run(store)
+            if let i = ProcessInfo.processInfo.arguments.firstIndex(of: "-SkuaShotLink"),
+               i + 1 < ProcessInfo.processInfo.arguments.count,
+               let url = URL(string: ProcessInfo.processInfo.arguments[i + 1]) {
+                open(url)
+            }
+            switch shotSheet {
+            case "settings": showSettings = true
+            case "layout": showLayout = true
+            case "places": showPlaces = true
+            case "plan": showPlanShot = true
+            default: break
+            }
+            #endif
+        }
+        .sheet(isPresented: $showLayout) {
+            LayoutSheet(layout: layout)
+        }
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet(style: style, forecastSource: store.forecast?.source, forecast: store.forecast,
+                          placeName: store.placeName) {
+                Task { await store.load(level: level, next: calendar.nextEvent) }
+            }
+        }
+        #if DEBUG
+        .sheet(isPresented: $showPlanShot) {
+            PlanAddSheet(plans: plans, places: places)
+        }
+        .fullScreenCover(isPresented: $showBuilder) {
+            NavigationStack {
+                DesignBuilderView(forecast: store.forecast, place: store.placeName, open: Self.builderShot)
+            }
+            .preferredColorScheme(.dark)
+        }
+        #endif
+        .sheet(isPresented: $showPlaces) {
+            LocationSheet(places: places) { coord, name in
+                store.use(coord, name: name)
+                Task { await store.load(level: level, next: calendar.nextEvent) }
+            } onMyLocation: {
+                location.request()
+            }
+        }
+        .onChange(of: level) { newLevel in
+            Haptics.tick()
+            Task { await store.reloadVoice(level: newLevel, next: calendar.nextEvent) }
+        }
+        .onChange(of: scenePhase) { phase in
+            guard phase == .active else { return }
+            Task { await RainActivityController.sweep() }
+            style.refresh()
+            Task { await store.reloadIfStale(level: level, next: calendar.nextEvent) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: WatchLink.settingsChanged)) { _ in
+            style.refresh()
+            Task { await store.load(level: level, next: calendar.nextEvent) }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: CloudSync.didChange)) { _ in
+            places.reload()
+            plans.reload()
+            layout.reload()
+            style.refresh()
+            Task { await store.reloadVoice(level: level, next: calendar.nextEvent) }
+        }
+        .onChange(of: calendar.events) { _ in
+            Task { await store.reloadVoice(level: level, next: calendar.nextEvent) }
+        }
+        .onChange(of: plans.plans) {
+            Task { await store.reloadEventNotes() }
+        }
+        .onOpenURL { url in open(url) }
+        .onReceive(location.$fix) { fix in
+            guard let fix else { return }
+            store.useFix(fix)
+            Task { await store.nameFix(fix) }
+            Task { await store.load(level: level, next: calendar.nextEvent) }
+        }
+    }
+
+    // open follows a link from a widget, a control, or a Live Activity: the
+    // phone's own location, a place, or the radar.
+    private func open(_ url: URL) {
+        guard let link = AppLink.parse(url) else { return }
+        switch link {
+        case .radar:
+            page = 1
+        case .forecast:
+            page = 0
+        case .here:
+            page = 0
+            if !store.isDeviceFix { location.request() }
+        case .place(let p):
+            page = 0
+            guard abs(store.coordinate.latitude - p.lat) > 0.0001 || abs(store.coordinate.longitude - p.lon) > 0.0001
+                    || store.isDeviceFix else { return }
+            store.use(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
+            Task { await store.load(level: level, next: calendar.nextEvent) }
+        }
+    }
+
+    // smartStormActive reports whether the storm layout should take over.
+    private var smartStormActive: Bool {
+        guard UserDefaults.standard.bool(forKey: "skua.smartstorm"),
+            let c = store.forecast?.current.condition.lowercased()
+        else { return false }
+        return c.contains("rain") || c.contains("storm") || c.contains("drizzle")
+            || c.contains("thunder")
+    }
+
+    // skyScene follows whatever hour is displayed, so scrubbing into tonight's
+    // rain darkens the whole sky.
+    private var skyScene: SkyScene {
+        guard let d = store.forecast?.readout(scrub: scrub) else { return .clearNight }
+        return SkyScene.from(condition: d.condition, isDay: !d.night)
+    }
+
+    // dayFraction is the sun's progress through today, from the forecast.
+    private var dayFraction: Double { store.forecast?.dayFraction ?? 0.5 }
+
+    // moonPhase drives the hero moon's shape.
+    private var moonPhase: Double { store.forecast?.moon?.phase ?? 0.5 }
+
+    // today is the main page: hero, voice, and the glass sections.
+    private var today: some View {
+        ScrollView {
+            VStack(spacing: 14) {
+              VStack(spacing: 14) {
+                header
+                if !places.places.isEmpty {
+                    locationsBar
+                }
+                if store.failed, store.forecast == nil {
+                    GlassSection(title: nil) {
+                        NoConnection(text: "No connection. Skua will try again when you come back to the app.") {
+                            await store.load(level: level, next: calendar.nextEvent)
+                        }
+                    }
+                } else if store.failed {
+                    HStack(spacing: 6) {
+                        Image(systemName: "wifi.slash")
+                            .font(.system(size: 10, weight: .semibold))
+                        Text("Offline, showing the last fetch")
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                    .foregroundStyle(Theme.muted)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(.ultraThinMaterial, in: Capsule())
+                }
+                hero
+                if let fc = store.forecast {
+                    PhoneHourStrip(forecast: fc, scrub: $scrub)
+                }
+                if let fc = store.forecast, scrub == nil {
+                    HeroFacts(forecast: fc)
+                }
+                if let fc = store.forecast {
+                    AsOfLine(forecast: fc)
+                }
+              }
+              .background(alignment: .bottom) { SkyBand(scene: skyScene, bleed: 16, gap: 14) }
+                if !store.alerts.isEmpty {
+                    AlertsCard(alerts: store.alerts)
+                }
+                if let fc = store.forecast {
+                    if smartStormActive {
+                        HStack(spacing: 6) {
+                            Image(systemName: "cloud.bolt.rain.fill")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text("Storm layout active")
+                                .font(.system(size: 12, weight: .semibold))
+                        }
+                        .foregroundStyle(Theme.isLight ? Theme.pageText : Theme.purple)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Theme.violet.opacity(0.18), in: Capsule())
+                    }
+                    ForEach((smartStormActive ? stormComps : layout.components).filter(\.on)) { comp in
+                        CardView(
+                            comp: comp, forecast: fc, store: store, layout: layout, places: places,
+                            plans: plans, calendar: calendar)
+                    }
+                    WeatherCredit(source: fc.source)
+                        .environment(\.colorScheme, Theme.pageScheme)
+                    Button {
+                        showLayout = true
+                        Haptics.tick()
+                    } label: {
+                        Label("Customize layout", systemImage: "slider.horizontal.3")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(Color.black)
+                            .padding(.horizontal, 18)
+                            .padding(.vertical, 10)
+                            .background(Theme.accent, in: Capsule())
+                    }
+                    .padding(.top, 6)
+                } else if !store.failed {
+                    ProgressView().tint(Theme.accent).padding(.top, 40)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 92)
+        }
+        .refreshable { await store.load(level: level, next: calendar.nextEvent) }
+    }
+
+    // statusSky keeps the sky behind the status bar on a light page, so the
+    // band reaches the top edge and the clock stays white over it.
+    private var statusSky: some View {
+        GeometryReader { g in
+            SkyView(scene: skyScene, glow: .clear)
+                .frame(height: g.safeAreaInsets.top)
+                .ignoresSafeArea(edges: .top)
+        }
+        .allowsHitTesting(false)
+    }
+
+    // barBackground is the tab bar's backing: frosted glass over the sky, and
+    // solid paper on a light page, where glass over an ink card turns muddy.
+    private var barBackground: AnyShapeStyle {
+        if let light = Theme.active.light { return AnyShapeStyle(light.background) }
+        return AnyShapeStyle(.ultraThinMaterial)
+    }
+
+    // builderShot is the design or template a debug capture opens the
+    // complication builder on, from -SkuaShotBuilder, "list" for its list,
+    // and nil for the normal app.
+    static var builderShot: String? {
+        #if DEBUG
+        UserDefaults.standard.string(forKey: "SkuaShotBuilder")
+        #else
+        nil
+        #endif
+    }
+
+    // recordedShoot reports a debug capture that replays a recorded day. It
+    // keeps iCloud out, so a layout or palette synced in from another run
+    // cannot change the shots, and the shoot's own choices never sync out.
+    private static var recordedShoot: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-SkuaShotFixture")
+        #else
+        false
+        #endif
+    }
+
+    // quietLaunch skips the permission prompts in a debug run launched with
+    // -SkuaQuiet, so a simulator capture shows the app and not a dialog.
+    private static var quietLaunch: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-SkuaQuiet")
+        #else
+        false
+        #endif
+    }
+
+    // askAlerts asks only for notification permission in a quiet debug run
+    // launched with -SkuaAskAlerts, so a capture can show a rain alert.
+    private static var askAlerts: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-SkuaAskAlerts")
+        #else
+        false
+        #endif
+    }
+
+    // tabBar is the floating pill navigation with the search well beside it.
+    private var tabBar: some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                tabButton("Forecast", icon: "cloud.sun.fill", tag: 0)
+                tabButton("Radar", icon: "dot.radiowaves.left.and.right", tag: 1)
+                tabButton("Skua", icon: "bird.fill", tag: 2)
+            }
+            .padding(5)
+            .background(barBackground, in: Capsule())
+            .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
+            Button {
+                showPlaces = true
+                Haptics.tick()
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.pageText)
+                    .frame(width: 52, height: 52)
+                    .background(barBackground, in: Circle())
+                    .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
+            }
+        }
+        .environment(\.colorScheme, Theme.pageScheme)
+        .padding(.bottom, 8)
+    }
+
+    // tabButton is one tab in the pill.
+    private func tabButton(_ label: String, icon: String, tag: Int) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.25)) { page = tag }
+            Haptics.tick()
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(page == tag ? Theme.accent : Theme.pageMuted)
+                Text(label)
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(page == tag ? (Theme.isLight ? Theme.pageText : Theme.accent) : Theme.pageMuted)
+            }
+            .frame(width: 74, height: 46)
+            .background(page == tag ? AnyShapeStyle(Theme.accent.opacity(0.22)) : AnyShapeStyle(.clear), in: Capsule())
+        }
+    }
+
+    // locationsBar is the constant row of places, one tap to jump.
+    private var locationsBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                placeChip("My location", icon: "location.fill", active: store.isDeviceFix) {
+                    location.request()
+                }
+                ForEach(places.places) { p in
+                    placeChip(p.name, active: store.isShowing(p)) {
+                        store.use(
+                            CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
+                        Task { await store.load(level: level, next: calendar.nextEvent) }
+                    }
+                    .contextMenu {
+                        Button(role: .destructive) {
+                            places.remove(p)
+                        } label: {
+                            Label("Remove", systemImage: "trash")
+                        }
+                    }
+                }
+                Button {
+                    showPlaces = true
+                    Haptics.tick()
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(Theme.muted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 7)
+                        .background(.ultraThinMaterial, in: Capsule())
+                }
+            }
+        }
+    }
+
+    // placeChip is one location in the bar.
+    private func placeChip(
+        _ name: String, icon: String? = nil, active: Bool, action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            action()
+            Haptics.tick()
+        } label: {
+            HStack(spacing: 4) {
+                if let icon { Image(systemName: icon) }
+                Text(name)
+            }
+                .font(.system(size: 12, weight: .semibold))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 7)
+                .background(
+                    active ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.ultraThinMaterial),
+                    in: Capsule())
+                .foregroundStyle(active ? Color.black : Theme.muted)
+        }
+    }
+
+    // header names the place under a small wordmark, with the layout editor a
+    // tap away.
+    private var header: some View {
+        HStack(alignment: .center) {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("SKUA")
+                    .font(.system(size: 11, weight: .semibold))
+                    .kerning(2)
+                    .foregroundStyle(Theme.muted)
+                HStack(spacing: 8) {
+                    if store.isDeviceFix {
+                        Image(systemName: "location.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(Theme.muted)
+                    }
+                    Text(store.placeName)
+                        .font(.system(size: 30, weight: .semibold, design: .serif))
+                        .foregroundStyle(Theme.text)
+                        .lineLimit(2)
+                }
+            }
+            Spacer()
+            Menu {
+                Button {
+                    showLayout = true
+                } label: {
+                    Label("Customize dashboard", systemImage: "square.grid.2x2")
+                }
+                Menu {
+                    ForEach(VoiceChoice.all, id: \.self) { l in
+                        Button {
+                            level = l
+                        } label: {
+                            if l == level {
+                                Label(l.capitalized, systemImage: "checkmark")
+                            } else {
+                                Text(l.capitalized)
+                            }
+                        }
+                    }
+                } label: {
+                    Label("Personality", systemImage: "theatermasks.fill")
+                }
+                Divider()
+                Button {
+                    showSettings = true
+                } label: {
+                    Label("Settings", systemImage: "gearshape.fill")
+                }
+            } label: {
+                Image(systemName: "ellipsis")
+                    .font(.system(size: 16, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                    .frame(width: 40, height: 40)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+        }
+        .padding(.top, 4)
+    }
+
+    // hero is the vivid weather scene with the temperature readout and the time
+    // scrubber: drag across it to travel through the day, and the sky follows.
+    private var hero: some View {
+        ZStack(alignment: .top) {
+            Color.clear
+            if let fc = store.forecast {
+                HeroReadout(
+                    readout: fc.readout(scrub: scrub), forecast: fc, store: store,
+                    scrubbing: scrub != nil
+                )
+                .padding(16)
+            }
+        }
+        // At the accessibility text sizes the card grows to hold its words.
+        .frame(minHeight: 280, maxHeight: textSize.isAccessibilitySize ? nil : 280)
+        .background {
+            HeroScene(
+                scene: skyScene, dayFraction: dayFraction,
+                cover: store.forecast?.readout(scrub: scrub).cover ?? .clear)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 24))
+        .contentShape(Rectangle())
+        .background(
+            GeometryReader { g in
+                Color.clear
+                    .onAppear { heroWidth = g.size.width }
+                    .onChange(of: g.size.width) { heroWidth = $0 }
+            }
+        )
+        .gesture(
+            DragGesture(minimumDistance: 14)
+                .onChanged { g in
+                    // Decide direction on the first move so a vertical pull
+                    // falls through to the scroll view's refresh.
+                    if scrubHorizontal == nil {
+                        scrubHorizontal = abs(g.translation.width) > abs(g.translation.height) * 1.3
+                    }
+                    guard scrubHorizontal == true, let fc = store.forecast else { return }
+                    // The left edge is now, then each hour still to come.
+                    let hours = fc.upcomingHours()
+                    let slot = min(hours.count, max(0, Int(g.location.x / max(1, heroWidth) * CGFloat(hours.count + 1))))
+                    let idx = slot == 0 ? nil : hours[slot - 1]
+                    if idx != scrub {
+                        scrub = idx
+                        Haptics.tick()
+                    }
+                }
+                .onEnded { _ in
+                    scrubHorizontal = nil
+                    if scrub != nil {
+                        withAnimation(.snappy(duration: 0.25)) { scrub = nil }
+                    }
+                }
+        )
+    }
+}
+
+// PhoneHourStrip is the hourly row under the phone's hero: now, then the next
+// 23 hours, about seven at a time. It follows the hero's scrubber, and a tap
+// pins an hour in the hero until Now is tapped.
+struct PhoneHourStrip: View {
+    let forecast: Forecast
+    @Binding var scrub: Int?
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 0) {
+                    Button { pick(nil) } label: {
+                        HourColumn.now(forecast).frame(width: 52)
+                    }
+                    .id(-1)
+                    ForEach(forecast.upcomingHours(), id: \.self) { i in
+                        Button { pick(i) } label: {
+                            HourColumn.hour(forecast, i, selected: scrub == i).frame(width: 52)
+                        }
+                        .id(i)
+                    }
+                }
+                .buttonStyle(.plain)
+                .padding(.horizontal, 6)
+            }
+            .onChange(of: scrub) { i in
+                withAnimation(.snappy(duration: 0.2)) {
+                    proxy.scrollTo(i ?? -1, anchor: .center)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        .onChange(of: forecast.current.time) { _ in scrub = nil }
+    }
+
+    // pick pins an hour in the hero, or returns it to now.
+    private func pick(_ i: Int?) {
+        guard i != scrub else { return }
+        scrub = i
+        Haptics.tick()
+    }
+}

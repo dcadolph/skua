@@ -1,0 +1,164 @@
+import Charts
+import SwiftUI
+
+// NowPage is the watch app's first screen: the temperature, the sky, the day's
+// high and low, Bonxie dressed for the hour, the next-hour rain sentence when
+// rain is near, the air quality the iPhone sent, and how old the data is.
+struct NowPage: View {
+    // fc is the forecast on screen.
+    let fc: Forecast
+    // place is the forecast place's name, empty when unknown.
+    let place: String
+
+    var body: some View {
+        let c = fc.current
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 4) {
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("\(f(c.tempC))°")
+                        .font(.system(size: 50, weight: .light, design: .rounded))
+                        .foregroundStyle(tempColor(c.tempC))
+                        .minimumScaleFactor(0.7)
+                    Label(c.condition, systemImage: conditionSymbol(c.condition, night: !c.isDay))
+                        .font(.footnote)
+                        .symbolRenderingMode(.multicolor)
+                        .lineLimit(1)
+                    if let today = fc.daily.first {
+                        Text("H \(f(today.highC))°  L \(f(today.lowC))°")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.muted)
+                    }
+                }
+                Spacer(minLength: 0)
+                if let art = BonxieArt.asset(for: c) {
+                    Image(art)
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 76, height: 76)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                        .accessibilityLabel("Bonxie dressed for the weather")
+                }
+            }
+            if let rain = rainLine {
+                Label(rain, systemImage: "umbrella.fill")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.rain)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            AirLine(fc: fc, now: Date())
+            AgeLine(fc: fc)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .navigationTitle(place.isEmpty ? "Skua" : place)
+        .containerBackground(Theme.rain.opacity(0.18).gradient, for: .tabView)
+    }
+
+    // rainLine is the next-hour sentence, shown only when the nowcast has rain
+    // falling or starting.
+    private var rainLine: String? {
+        switch Nowcast.outlook(fc) {
+        case .starts, .falling: return Nowcast.sentence(fc)
+        case .dry, .unknown: return nil
+        }
+    }
+}
+
+// AirLine shows the air quality index in its band's color when the iPhone
+// has sent a reading that still holds.
+struct AirLine: View {
+    // fc is the forecast that carries the reading.
+    let fc: Forecast
+    // now is the moment read.
+    let now: Date
+
+    var body: some View {
+        if let air = AirReads.air(fc, at: now) {
+            Label("AQI \(air.usAqi)", systemImage: "aqi.medium")
+                .foregroundStyle(airColor(air.usAqi))
+                .font(.footnote)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+    }
+}
+
+// AgeLine tells when the data was observed, turning amber once it is older
+// than half an hour.
+struct AgeLine: View {
+    // fc is the forecast whose age is shown.
+    let fc: Forecast
+
+    var body: some View {
+        TimelineView(.everyMinute) { ctx in
+            let age = WatchCache.age(fc, now: ctx.date)
+            let stale = age > WatchCache.staleAfter
+            Text("As of \(fc.current.time.placeTime)" + (age >= 60 ? ", \(WatchCache.ageLabel(age)) ago" : ""))
+                .font(.caption2)
+                .foregroundStyle(stale ? Theme.amber : Theme.muted)
+        }
+    }
+}
+
+// RainPage charts the next hour's precipitation minute by minute, under the
+// sentence that reads it.
+struct RainPage: View {
+    // fc is the forecast on screen.
+    let fc: Forecast
+
+    var body: some View {
+        let points = Nowcast.series(fc)
+        let peak = points.map(\.mmPerHour).max() ?? 0
+        VStack(alignment: .leading, spacing: 6) {
+            Text(Nowcast.sentence(fc) ?? "No nowcast for this place.")
+                .font(.footnote)
+                .fixedSize(horizontal: false, vertical: true)
+            MinuteChart(points: points, peak: peak, start: points.first?.time ?? Date())
+                .frame(maxHeight: .infinity)
+            AgeLine(fc: fc)
+        }
+        .navigationTitle("Next hour")
+        .containerBackground(Theme.rain.opacity(0.25).gradient, for: .tabView)
+    }
+}
+
+// MinuteChart draws the minute series as bars, with the time axis marked in
+// minutes from the first point.
+struct MinuteChart: View {
+    // points is the minute series to draw.
+    let points: [NowcastPoint]
+    // peak is the highest intensity in the series, in mm/h.
+    let peak: Double
+    // start is the time the axis counts minutes from.
+    let start: Date
+
+    var body: some View {
+        Chart(points) { p in
+            let m: Double = minute(p)
+            RectangleMark(
+                xStart: .value("Minute", m),
+                xEnd: .value("Next", m + 0.85),
+                yStart: .value("Base", 0.0),
+                yEnd: .value("mm/h", p.mmPerHour))
+                .foregroundStyle(Theme.rain)
+        }
+        .chartXScale(domain: 0...60)
+        .chartYScale(domain: 0...max(peak, 1))
+        .chartYAxis(.hidden)
+        .chartXAxis {
+            AxisMarks(values: [0, 15, 30, 45, 60]) { v in
+                AxisGridLine().foregroundStyle(Theme.hair)
+                AxisValueLabel {
+                    if let m = v.as(Double.self) {
+                        Text(m == 0 ? "Now" : "\(Int(m))m").font(.caption2)
+                    }
+                }
+            }
+        }
+    }
+
+    // minute is a point's offset from the axis start, in minutes.
+    private func minute(_ p: NowcastPoint) -> Double {
+        p.time.timeIntervalSince(start) / 60
+    }
+}

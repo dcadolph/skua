@@ -1,0 +1,265 @@
+import CoreLocation
+import Foundation
+import OSLog
+import UserNotifications
+import WatchKit
+import WidgetKit
+
+// WatchStore fetches the forecast on the watch itself from Apple Weather, for
+// the watch's own location, or the last place it knew, and shares it with the
+// complications through the App Group cache.
+@MainActor
+final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
+    // refreshID names the scheduled background refresh.
+    static let refreshID = "com.dcadolph.skua.watch.refresh"
+
+    // forecast is the latest forecast, nil until the first fetch lands.
+    @Published private(set) var forecast: Forecast?
+    // place is the forecast place's name, empty when unknown.
+    @Published private(set) var place = ""
+    // failed reports whether the last fetch failed.
+    @Published private(set) var failed = false
+    // refreshed reports whether the first refresh since launch has finished.
+    @Published private(set) var refreshed = false
+    // manager finds the watch's location.
+    private let manager = CLLocationManager()
+    // located resumes the pending location request.
+    private var located: CheckedContinuation<CLLocation?, Never>?
+    // log records fetch failures for device debugging.
+    private static let log = Logger(subsystem: "com.dcadolph.Skua", category: "watch")
+    // busy guards against overlapping refreshes.
+    private var busy = false
+
+    override init() {
+        super.init()
+        manager.delegate = self
+        manager.desiredAccuracy = kCLLocationAccuracyKilometer
+        if let cached = WatchCache.load() {
+            show(cached)
+        }
+        AlertPresenter.install()
+        WatchLink.shared.store = self
+        if !Self.isFixture { WatchLink.shared.start() }
+    }
+
+    // refresh fetches a new forecast unless the cached one is still fresh, or
+    // always when force is set. A debug capture given -SkuaWatchFixture
+    // replays the fixture instead.
+    func refresh(force: Bool = false) async {
+        guard !busy else { return }
+        busy = true
+        defer {
+            busy = false
+            refreshed = true
+        }
+        #if DEBUG
+        if let fixture = Self.fixture() {
+            WatchCache.save(fixture)
+            SharedStore.defaults.set(true, forKey: WatchCache.fixtureKey)
+            // A capture's designs file stands in for the phone's send.
+            let designs = FileManager.default.temporaryDirectory.appendingPathComponent("skua-watch-designs.json")
+            if let data = try? Data(contentsOf: designs) { WatchLink.take(DesignStore.decode(data)) }
+            show(fixture)
+            WidgetCenter.shared.reloadAllTimelines()
+            // -SkuaWatchAlert runs the real rain alert on the recording.
+            if UserDefaults.standard.bool(forKey: "SkuaWatchAlert") {
+                requestAlerts()
+                RainAlert.forgetForCapture()
+                WatchLink.alert(fixture)
+            }
+            return
+        }
+        SharedStore.defaults.removeObject(forKey: WatchCache.fixtureKey)
+        #endif
+        if !force, let cached = WatchCache.load(), Date().timeIntervalSince(cached.fetchedAt) < WatchCache.freshFor {
+            show(cached)
+            schedule(after: cached.forecast)
+            return
+        }
+        let cached = WatchCache.load()
+        let fixed = Self.fixedPlace()
+        let loc = fixed == nil ? await location() : nil
+        let last = SharedStore.lastLocation()
+        let lat = fixed?.lat ?? loc?.coordinate.latitude ?? cached?.lat ?? last.lat
+        let lon = fixed?.lon ?? loc?.coordinate.longitude ?? cached?.lon ?? last.lon
+        do {
+            let near = cached.map { abs($0.lat - lat) < 0.05 && abs($0.lon - lon) < 0.05 } ?? false
+            let fc = AirReads.carry(
+                into: try await WeatherKitProvider.forecast(lat: lat, lon: lon), from: cached?.forecast, near: near, now: Date())
+            var (name, zone) = await Self.naming(lat: lat, lon: lon, cached: cached, isFix: loc != nil, fc: fc)
+            if let fixed {
+                name = fixed.name
+                zone = fixed.zone.flatMap(TimeZone.init(identifier:)) ?? zone
+            }
+            let stored = WatchCache.Stored(
+                forecast: fc, fetchedAt: Date(), place: name, zone: zone.identifier, lat: lat, lon: lon)
+            WatchCache.save(stored)
+            show(stored)
+            failed = false
+            WidgetCenter.shared.reloadAllTimelines()
+            WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
+            WatchLink.alert(stored)
+            schedule(after: fc)
+        } catch {
+            Self.log.error("watch forecast failed: \(String(describing: error), privacy: .public)")
+            failed = true
+            schedule(after: forecast)
+        }
+    }
+
+    // fixedPlace is the place the watch follows when it is not its own
+    // location: the phone's shown place or a saved one, nil for here, and nil
+    // when it follows the phone and the phone has not said where it is yet.
+    static func fixedPlace() -> SyncPlace? {
+        switch WatchPrefs.choice {
+        case .here: return nil
+        case .phone: return WatchPrefs.context?.shown
+        case .saved(let p): return p
+        }
+    }
+
+    // show puts a cached forecast on screen in its place's clock.
+    func show(_ stored: WatchCache.Stored) {
+        PlaceClock.zone = TimeZone(identifier: stored.zone) ?? .current
+        forecast = stored.forecast
+        place = stored.place
+    }
+
+    // schedule asks watchOS for the next background refresh: in about 15
+    // minutes while rain is within the hour, about 30 otherwise. watchOS only
+    // grants it while a Skua complication is on the active face.
+    private func schedule(after fc: Forecast?) {
+        let soon = fc.flatMap { Nowcast.wetWindow($0) } != nil
+        let when = Date().addingTimeInterval(soon ? 15 * 60 : 30 * 60)
+        WKApplication.shared().scheduleBackgroundRefresh(
+            withPreferredDate: when, userInfo: Self.refreshID as NSString) { _ in }
+    }
+
+    // isFixture reports whether a debug capture launched the app with
+    // -SkuaWatchFixture, which keeps it off the network and free of prompts.
+    static var isFixture: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.arguments.contains("-SkuaWatchFixture")
+        #else
+        return false
+        #endif
+    }
+
+    // startPage is the page a debug capture opens on, from -SkuaWatchPage,
+    // and Now otherwise.
+    static var startPage: Int {
+        #if DEBUG
+        return UserDefaults.standard.integer(forKey: "SkuaWatchPage")
+        #else
+        return 0
+        #endif
+    }
+
+    // startLink is a link a debug capture opens with, from -SkuaWatchLink,
+    // standing in for a tap on a complication, nil otherwise.
+    static var startLink: WatchRoute.Target? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "SkuaWatchLink").flatMap(URL.init(string:)).flatMap(WatchRoute.parse)
+        #else
+        return nil
+        #endif
+    }
+
+    // startHour is the hour a debug capture selects on the Hours page, from
+    // -SkuaWatchHour, and this hour otherwise.
+    static var startHour: Double {
+        #if DEBUG
+        return UserDefaults.standard.double(forKey: "SkuaWatchHour")
+        #else
+        return 0
+        #endif
+    }
+
+    // galleryPage is the complication a debug capture lays out in every
+    // family, or "sheets" for the contact sheets, from -SkuaWatchGallery,
+    // nil for the normal app.
+    static var galleryPage: String? {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "SkuaWatchGallery")
+        #else
+        return nil
+        #endif
+    }
+
+    // requestAlerts asks once for permission to post rain alerts.
+    func requestAlerts() {
+        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    }
+
+    // naming returns the place's name and time zone: the cached ones when the
+    // coordinate has not moved far, else the reverse geocoder's, with the
+    // watch's own zone for its own location.
+    private static func naming(lat: Double, lon: Double, cached: WatchCache.Stored?,
+                               isFix: Bool, fc: Forecast) async -> (String, TimeZone) {
+        let inferred = PlaceClock.inferred(fc)
+        if let cached, abs(cached.lat - lat) < 0.05, abs(cached.lon - lon) < 0.05, !cached.place.isEmpty {
+            if isFix { return (cached.place, .current) }
+            return (cached.place, Self.zone(kept: TimeZone(identifier: cached.zone), inferred: inferred, at: fc.daily.first?.date ?? fc.current.time))
+        }
+        let mark = try? await CLGeocoder().reverseGeocodeLocation(CLLocation(latitude: lat, longitude: lon)).first
+        let zone = isFix ? .current : (mark?.timeZone ?? inferred ?? .current)
+        return (mark?.locality ?? "", zone)
+    }
+
+    // zone is a place's zone: the one kept from before, unless the forecast's
+    // own day boundaries put the place at another offset, which means the
+    // kept zone was a guess. The offsets are compared at the day's start,
+    // where the inferred zone is right even on a daylight saving day.
+    nonisolated static func zone(kept: TimeZone?, inferred: TimeZone?, at date: Date) -> TimeZone {
+        guard let kept else { return inferred ?? .current }
+        guard let inferred, kept.secondsFromGMT(for: date) != inferred.secondsFromGMT(for: date) else { return kept }
+        return inferred
+    }
+
+    // location asks for one location fix, nil when it is denied or fails.
+    private func location() async -> CLLocation? {
+        if manager.authorizationStatus == .notDetermined {
+            manager.requestWhenInUseAuthorization()
+        }
+        return await withCheckedContinuation { c in
+            located = c
+            manager.requestLocation()
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        Task { @MainActor in
+            located?.resume(returning: locations.last)
+            located = nil
+        }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        Task { @MainActor in
+            located?.resume(returning: nil)
+            located = nil
+        }
+    }
+
+    #if DEBUG
+    // fixture decodes the recorded forecast in the app's tmp folder when the
+    // app was launched with -SkuaWatchFixture, nil otherwise. The place and
+    // zone come from -SkuaWatchFixturePlace and -SkuaWatchFixtureZone.
+    private static func fixture() -> WatchCache.Stored? {
+        guard isFixture else { return nil }
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("skua-watch-fixture.json")
+        let dec = JSONDecoder()
+        dec.dateDecodingStrategy = .iso8601
+        guard let raw = try? Data(contentsOf: url) else { return nil }
+        let data = FixtureReplay.isOn ? FixtureReplay.shifted(raw) : raw
+        guard let fc = try? dec.decode(Forecast.self, from: data) else {
+            return nil
+        }
+        let d = UserDefaults.standard
+        return WatchCache.Stored(
+            forecast: fc, fetchedAt: Date(), place: d.string(forKey: "SkuaWatchFixturePlace") ?? "",
+            zone: d.string(forKey: "SkuaWatchFixtureZone") ?? TimeZone.current.identifier,
+            lat: fc.location.lat, lon: fc.location.lon)
+    }
+    #endif
+}

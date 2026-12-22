@@ -1,0 +1,1012 @@
+{
+ "total_results": 34,
+ "results": [
+  {
+   "count": 92,
+   "taxon": {
+    "id": 46017,
+    "name": "Sciurus carolinensis",
+    "rank": "species",
+    "preferred_common_name": "Eastern Gray Squirrel",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     129411,
+     45933,
+     332614,
+     339575,
+     45994,
+     1431493,
+     46017
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/22144449/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 39,
+   "taxon": {
+    "id": 24259,
+    "name": "Pseudacris regilla",
+    "rank": "species",
+    "preferred_common_name": "Pacific chorus frog",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     1658175,
+     24253,
+     24259
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/173430494/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 36,
+   "taxon": {
+    "id": 26754,
+    "name": "Ambystoma macrodactylum",
+    "rank": "species",
+    "preferred_common_name": "Long-toed Salamander",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     26718,
+     26720,
+     26721,
+     26754
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/32857918/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 22,
+   "taxon": {
+    "id": 43111,
+    "name": "Sylvilagus floridanus",
+    "rank": "species",
+    "preferred_common_name": "Eastern Cottontail",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43094,
+     43095,
+     43096,
+     43111
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/93582532/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 21,
+   "taxon": {
+    "id": 27250,
+    "name": "Ensatina eschscholtzii",
+    "rank": "species",
+    "preferred_common_name": "Ensatina",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     26718,
+     26909,
+     787551,
+     27248,
+     27250
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/320656354/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 20,
+   "taxon": {
+    "id": 26747,
+    "name": "Ambystoma gracile",
+    "rank": "species",
+    "preferred_common_name": "Northwestern Salamander",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     26718,
+     26720,
+     26721,
+     26747
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/32416190/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 20,
+   "taxon": {
+    "id": 41708,
+    "name": "Phoca vitulina",
+    "rank": "species",
+    "preferred_common_name": "Harbor Seal",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     372843,
+     41687,
+     1691817,
+     1691820,
+     41707,
+     41708
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/190781322/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 15,
+   "taxon": {
+    "id": 43794,
+    "name": "Castor canadensis",
+    "rank": "species",
+    "preferred_common_name": "American Beaver",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     870764,
+     43791,
+     43792,
+     43794
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved",
+     "medium_url": "https://static.inaturalist.org/photos/139683466/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 13,
+   "taxon": {
+    "id": 41740,
+    "name": "Zalophus californianus",
+    "rank": "species",
+    "preferred_common_name": "California Sea Lion",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     372843,
+     41736,
+     41737,
+     41740
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/11888923/medium.png"
+    }
+   }
+  },
+  {
+   "count": 12,
+   "taxon": {
+    "id": 25545,
+    "name": "Rana aurora",
+    "rank": "species",
+    "preferred_common_name": "Northern Red-legged Frog",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     25473,
+     25474,
+     25545
+    ],
+    "default_photo": {
+     "license_code": "cc-by",
+     "attribution": "(c) a photographer, some rights reserved (CC BY)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/13807209/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 12,
+   "taxon": {
+    "id": 42220,
+    "name": "Odocoileus hemionus",
+    "rank": "species",
+    "preferred_common_name": "Mule Deer",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     424850,
+     42158,
+     846185,
+     846324,
+     42219,
+     42220
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/42633041/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 41777,
+    "name": "Lontra canadensis",
+    "rank": "species",
+    "preferred_common_name": "North American River Otter",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41770,
+     526556,
+     41775,
+     41777
+    ],
+    "default_photo": {
+     "license_code": "cc0",
+     "attribution": "no rights reserved, uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/172440134/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 46259,
+    "name": "Tamiasciurus douglasii",
+    "rank": "species",
+    "preferred_common_name": "Douglas's Squirrel",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     129411,
+     45933,
+     332614,
+     339575,
+     46257,
+     46259
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/71588010/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 8,
+   "taxon": {
+    "id": 27194,
+    "name": "Plethodon vehiculum",
+    "rank": "species",
+    "preferred_common_name": "Western Red-backed Salamander",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     26718,
+     26909,
+     787551,
+     27135,
+     27194
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/33415424/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 8,
+   "taxon": {
+    "id": 41663,
+    "name": "Procyon lotor",
+    "rank": "species",
+    "preferred_common_name": "Common Raccoon",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41660,
+     41661,
+     41663
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/290431922/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 27826,
+    "name": "Taricha granulosa",
+    "rank": "species",
+    "preferred_common_name": "Rough-skinned Newt",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     26718,
+     27701,
+     787591,
+     27816,
+     27826
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved",
+     "medium_url": "https://static.inaturalist.org/photos/2631482/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 41755,
+    "name": "Eumetopias jubatus",
+    "rank": "species",
+    "preferred_common_name": "Steller Sea Lion",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     372843,
+     41736,
+     41754,
+     41755
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/61012945/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 42051,
+    "name": "Canis latrans",
+    "rank": "species",
+    "preferred_common_name": "Coyote",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     42043,
+     42044,
+     42051
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/10963085/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 5,
+   "taxon": {
+    "id": 41521,
+    "name": "Orcinus orca",
+    "rank": "species",
+    "preferred_common_name": "Orca",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     925158,
+     152871,
+     424322,
+     1317261,
+     41479,
+     41520,
+     41521
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/223550594/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 41976,
+    "name": "Lynx rufus",
+    "rank": "species",
+    "preferred_common_name": "Bobcat",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41944,
+     846179,
+     41973,
+     41976
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/60028871/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 45763,
+    "name": "Ondatra zibethicus",
+    "rank": "species",
+    "preferred_common_name": "Muskrat",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     870778,
+     488924,
+     55986,
+     179534,
+     1317289,
+     45762,
+     45763
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/256161131/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 28389,
+    "name": "Thamnophis ordinoides",
+    "rank": "species",
+    "preferred_common_name": "Northwestern Garter Snake",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85553,
+     26504,
+     532896,
+     28339,
+     28389
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/351287277/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 41728,
+    "name": "Mirounga angustirostris",
+    "rank": "species",
+    "preferred_common_name": "Northern Elephant Seal",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     372843,
+     41687,
+     1691813,
+     1691815,
+     41727,
+     41728
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/360606570/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 44576,
+    "name": "Rattus norvegicus",
+    "rank": "species",
+    "preferred_common_name": "Brown Rat",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     870778,
+     488924,
+     44185,
+     735171,
+     846293,
+     44540,
+     44576
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/1937462/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 28362,
+    "name": "Thamnophis sirtalis",
+    "rank": "species",
+    "preferred_common_name": "Common Garter Snake",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85553,
+     26504,
+     532896,
+     28339,
+     28362
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/3263522/medium.JPG"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 41478,
+    "name": "Eschrichtius robustus",
+    "rank": "species",
+    "preferred_common_name": "Grey Whale",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     925158,
+     152871,
+     424321,
+     41476,
+     41477,
+     41478
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/98429162/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 41566,
+    "name": "Megaptera novaeangliae",
+    "rank": "species",
+    "preferred_common_name": "Humpback Whale",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     925158,
+     152871,
+     424321,
+     41546,
+     41565,
+     41566
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/255461843/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 42652,
+    "name": "Didelphis virginiana",
+    "rank": "species",
+    "preferred_common_name": "Virginia Opossum",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848319,
+     42540,
+     42541,
+     846215,
+     846338,
+     42646,
+     42652
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/35041373/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 48549,
+    "name": "Vanessa virginiensis",
+    "rank": "species",
+    "preferred_common_name": "American Lady",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202067,
+     202066,
+     48507,
+     48549
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/2124223/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 65979,
+    "name": "Lithobates catesbeianus",
+    "rank": "species",
+    "preferred_common_name": "American Bullfrog",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     25473,
+     60340,
+     65979
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/519633752/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 65982,
+    "name": "Lithobates clamitans",
+    "rank": "species",
+    "preferred_common_name": "North American Green Frog",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     25473,
+     60340,
+     65982
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/7660373/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 68139,
+    "name": "Sympetrum vicinum",
+    "rank": "species",
+    "preferred_common_name": "Autumn Meadowhawk",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317176,
+     47819,
+     51556,
+     68139
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/155069998/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 1264432,
+    "name": "Neogale vison",
+    "rank": "species",
+    "preferred_common_name": "American Mink",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41770,
+     526558,
+     1264428,
+     1264432
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/457258730/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 1431239,
+    "name": "Peromyscus sonoriensis",
+    "rank": "species",
+    "preferred_common_name": "Western Deer Mouse",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848323,
+     43698,
+     870778,
+     488924,
+     55986,
+     325776,
+     1596087,
+     44349,
+     1715011,
+     1431239
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/14784248/medium.jpg"
+    }
+   }
+  }
+ ]
+}

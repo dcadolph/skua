@@ -1,0 +1,1425 @@
+{
+ "total_results": 48,
+ "results": [
+  {
+   "count": 74,
+   "taxon": {
+    "id": 855310,
+    "name": "Nyctereutes viverrinus",
+    "rank": "species",
+    "preferred_common_name": "Japanese Raccoon Dog",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     42043,
+     42098,
+     855310
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/360990270/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 31,
+   "taxon": {
+    "id": 41663,
+    "name": "Procyon lotor",
+    "rank": "species",
+    "preferred_common_name": "Common Raccoon",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41660,
+     41661,
+     41663
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/290431922/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 26,
+   "taxon": {
+    "id": 358691,
+    "name": "Eurema mandarina",
+    "rank": "species",
+    "preferred_common_name": "Japanese common grass yellow",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     48508,
+     119556,
+     1609467,
+     1609472,
+     51615,
+     358691
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/33823262/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 24,
+   "taxon": {
+    "id": 145642,
+    "name": "Pseudozizeeria maha",
+    "rank": "species",
+    "preferred_common_name": "Pale Grass Blue",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     58558,
+     125833,
+     522672,
+     145643,
+     145642
+    ],
+    "default_photo": {
+     "license_code": "cc-by",
+     "attribution": "(c) a photographer, some rights reserved (CC BY), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/406010/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 17,
+   "taxon": {
+    "id": 39782,
+    "name": "Trachemys scripta",
+    "rank": "species",
+    "preferred_common_name": "Pond Slider",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     39532,
+     39760,
+     797544,
+     39776,
+     39782
+    ],
+    "default_photo": {
+     "license_code": "cc0",
+     "attribution": "no rights reserved, uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/120834277/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 14,
+   "taxon": {
+    "id": 428674,
+    "name": "Sympetrum frequens",
+    "rank": "species",
+    "preferred_common_name": "Autumn Darter",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317176,
+     47819,
+     51556,
+     428674
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/4902954/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 10,
+   "taxon": {
+    "id": 55626,
+    "name": "Pieris rapae",
+    "rank": "species",
+    "preferred_common_name": "Small White",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     48508,
+     209720,
+     321384,
+     475032,
+     55690,
+     55626
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/28420401/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 101316,
+    "name": "Gekko japonicus",
+    "rank": "species",
+    "preferred_common_name": "Japanese Giant Gecko",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85552,
+     371057,
+     33177,
+     34591,
+     1676757,
+     101316
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/46298/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 121993,
+    "name": "Lampides boeticus",
+    "rank": "species",
+    "preferred_common_name": "Pea Blue",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     58558,
+     125833,
+     522673,
+     121994,
+     121993
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/47345225/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 320253,
+    "name": "Curetis acuta",
+    "rank": "species",
+    "preferred_common_name": "Angled Sunbeam",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     125081,
+     246105,
+     320253
+    ],
+    "default_photo": {
+     "license_code": "cc-by",
+     "attribution": "(c) a photographer, some rights reserved (CC BY), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/337786818/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 323769,
+    "name": "Argynnis hyperbius",
+    "rank": "species",
+    "preferred_common_name": "Tropical Fritillary",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     60854,
+     134168,
+     1117856,
+     1456550,
+     323769
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/591194300/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 9,
+   "taxon": {
+    "id": 768640,
+    "name": "Tongeia filicaudis",
+    "rank": "species",
+    "preferred_common_name": null,
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     58558,
+     125833,
+     522677,
+     354343,
+     768640
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/323836653/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 8,
+   "taxon": {
+    "id": 42210,
+    "name": "Cervus nippon",
+    "rank": "species",
+    "preferred_common_name": "Sika Deer",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     424850,
+     42158,
+     846198,
+     846317,
+     42205,
+     42210
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/186070135/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 7,
+   "taxon": {
+    "id": 324771,
+    "name": "Hestina assimilis",
+    "rank": "species",
+    "preferred_common_name": "Red Ring Skirt",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     134166,
+     129161,
+     324771
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/633180716/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 42069,
+    "name": "Vulpes vulpes",
+    "rank": "species",
+    "preferred_common_name": "Red Fox",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     42043,
+     42054,
+     42069
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/265916780/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 62747,
+    "name": "Anotogaster sieboldii",
+    "rank": "species",
+    "preferred_common_name": "Jumbo Dragonfly",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317177,
+     57448,
+     62748,
+     62747
+    ],
+    "default_photo": {
+     "license_code": "cc-by",
+     "attribution": "(c) a photographer, some rights reserved (CC BY), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/304331091/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 6,
+   "taxon": {
+    "id": 322520,
+    "name": "Pelopidas mathias",
+    "rank": "species",
+    "preferred_common_name": "Small Branded Swift",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47653,
+     122493,
+     320583,
+     141724,
+     322520
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/33722973/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 4,
+   "taxon": {
+    "id": 41625,
+    "name": "Paguma larvata",
+    "rank": "species",
+    "preferred_common_name": "Masked Palm Civet",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41574,
+     846191,
+     41624,
+     41625
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/25629960/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 4,
+   "taxon": {
+    "id": 355779,
+    "name": "Arhopala japonica",
+    "rank": "species",
+    "preferred_common_name": "Japanese Oakblue",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     125830,
+     125843,
+     125511,
+     355779
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-SA), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/675310895/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 48548,
+    "name": "Vanessa cardui",
+    "rank": "species",
+    "preferred_common_name": "Painted Lady",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202067,
+     202066,
+     48507,
+     48548
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/9506438/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 55655,
+    "name": "Lycaena phlaeas",
+    "rank": "species",
+    "preferred_common_name": "Small Copper",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47923,
+     125835,
+     125818,
+     54010,
+     1360268,
+     55655
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/9450/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 125589,
+    "name": "Kaniska canace",
+    "rank": "species",
+    "preferred_common_name": "Blue Admiral",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202067,
+     202066,
+     125590,
+     125589
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/554621930/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 244441,
+    "name": "Polygonia c-aureum",
+    "rank": "species",
+    "preferred_common_name": "Asian Comma",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202067,
+     202066,
+     50392,
+     244441
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-ND)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/315581/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 320701,
+    "name": "Ypthima argus",
+    "rank": "species",
+    "preferred_common_name": "Common Fivering",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     58597,
+     58598,
+     977101,
+     52085,
+     320701
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/921351/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 326693,
+    "name": "Sympetrum baccha",
+    "rank": "species",
+    "preferred_common_name": null,
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317176,
+     47819,
+     51556,
+     326693
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/472151521/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 358633,
+    "name": "Parnara guttata",
+    "rank": "species",
+    "preferred_common_name": "Common Straight Swift",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47653,
+     122493,
+     320583,
+     151796,
+     358633
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/740318415/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 3,
+   "taxon": {
+    "id": 895359,
+    "name": "Colias poliographus",
+    "rank": "species",
+    "preferred_common_name": null,
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     48508,
+     119556,
+     1609468,
+     1609475,
+     58533,
+     895359
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/4530695/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 39913,
+    "name": "Mauremys reevesii",
+    "rank": "species",
+    "preferred_common_name": "Chinese Pond Turtle",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     39532,
+     39886,
+     797532,
+     39967,
+     39913
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-SA), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/208919672/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 68348,
+    "name": "Takydromus tachydromoides",
+    "rank": "species",
+    "preferred_common_name": "Japanese Grass Lizard",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85552,
+     1567777,
+     35360,
+     1118992,
+     35480,
+     68348
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/154442631/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 74557,
+    "name": "Meles anakuma",
+    "rank": "species",
+    "preferred_common_name": "Japanese Badger",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41770,
+     846193,
+     41840,
+     74557
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/1707664/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 118948,
+    "name": "Sympetrum pedemontanum",
+    "rank": "species",
+    "preferred_common_name": "Banded Darter",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317176,
+     47819,
+     51556,
+     118948
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/731968166/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 125936,
+    "name": "Graphium sarpedon",
+    "rank": "species",
+    "preferred_common_name": "Common Bluebottle",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47223,
+     49973,
+     207790,
+     51577,
+     1358580,
+     125936
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/98362486/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 2,
+   "taxon": {
+    "id": 1402613,
+    "name": "Bufo formosus",
+    "rank": "species",
+    "preferred_common_name": "Eastern-Japanese Common Toad",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     21359,
+     21360,
+     1402613
+    ],
+    "default_photo": {
+     "license_code": "cc-by",
+     "attribution": "(c) a photographer, some rights reserved (CC BY)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/63256/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 28829,
+    "name": "Rhabdophis tigrinus",
+    "rank": "species",
+    "preferred_common_name": "Tiger Keelback",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85553,
+     26504,
+     532896,
+     28826,
+     28829
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/398143272/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 31071,
+    "name": "Gloydius blomhoffii",
+    "rank": "species",
+    "preferred_common_name": "Short-tailed Mamushi",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85553,
+     30667,
+     797576,
+     31055,
+     31071
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved",
+     "medium_url": "https://static.inaturalist.org/photos/730563867/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 42134,
+    "name": "Sus scrofa",
+    "rank": "species",
+    "preferred_common_name": "Wild Boar",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     152870,
+     848343,
+     42118,
+     1365630,
+     1365636,
+     42126,
+     42134
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/414500081/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 65979,
+    "name": "Lithobates catesbeianus",
+    "rank": "species",
+    "preferred_common_name": "American Bullfrog",
+    "iconic_taxon_name": "Amphibia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     20978,
+     20979,
+     25473,
+     60340,
+     65979
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/519633752/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 68339,
+    "name": "Elaphe climacophora",
+    "rank": "species",
+    "preferred_common_name": "Japanese Ratsnake",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85553,
+     26504,
+     797520,
+     30207,
+     68339
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/13500197/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 74671,
+    "name": "Mustela itatsi",
+    "rank": "species",
+    "preferred_common_name": "Japanese Weasel",
+    "iconic_taxon_name": "Mammalia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     40151,
+     848317,
+     848320,
+     848324,
+     41573,
+     41770,
+     526558,
+     41801,
+     74671
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/179922863/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 93154,
+    "name": "Aciagrion migratum",
+    "rank": "species",
+    "preferred_common_name": null,
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47928,
+     426081,
+     47925,
+     86216,
+     93154
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/914133/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 113505,
+    "name": "Sympetrum eroticum",
+    "rank": "species",
+    "preferred_common_name": "Four-tipped Darter",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317176,
+     47819,
+     51556,
+     113505
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc-nd",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC-ND), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/450743230/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 125555,
+    "name": "Cyrestis thyodamas",
+    "rank": "species",
+    "preferred_common_name": "Common Mapwing",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202095,
+     208490,
+     125556,
+     125555
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/40005541/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 125563,
+    "name": "Neptis sappho",
+    "rank": "species",
+    "preferred_common_name": "Pallas' Sailer",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     134171,
+     208487,
+     125517,
+     125563
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/67727372/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 125573,
+    "name": "Vanessa indica",
+    "rank": "species",
+    "preferred_common_name": "Indian Red Admiral",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     202067,
+     202066,
+     48507,
+     125573
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/411882199/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 318747,
+    "name": "Plestiodon finitimus",
+    "rank": "species",
+    "preferred_common_name": "Japanese five-lined skink",
+    "iconic_taxon_name": "Reptilia",
+    "ancestor_ids": [
+     48460,
+     1,
+     2,
+     355675,
+     26036,
+     26172,
+     85552,
+     1563904,
+     36982,
+     787700,
+     37763,
+     318747
+    ],
+    "default_photo": {
+     "license_code": null,
+     "attribution": "(c) a photographer, all rights reserved, uploaded by a photographer",
+     "medium_url": "https://static.inaturalist.org/photos/300011123/medium.jpeg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 335476,
+    "name": "Melanitis phedima",
+    "rank": "species",
+    "preferred_common_name": "Dark Evening Brown",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47922,
+     58597,
+     205390,
+     51585,
+     335476
+    ],
+    "default_photo": {
+     "license_code": "cc-by-sa",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-SA)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/159546068/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 1455326,
+    "name": "Anax julius",
+    "rank": "species",
+    "preferred_common_name": "Oriental Lesser Emperor",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47792,
+     47927,
+     1317180,
+     51469,
+     51468,
+     1455326
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC)",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/749463110/medium.jpg"
+    }
+   }
+  },
+  {
+   "count": 1,
+   "taxon": {
+    "id": 1655003,
+    "name": "Papilio hippocrates",
+    "rank": "species",
+    "preferred_common_name": "Japanese Common Swallowtail",
+    "iconic_taxon_name": "Insecta",
+    "ancestor_ids": [
+     48460,
+     1,
+     47120,
+     372739,
+     47158,
+     184884,
+     47157,
+     47224,
+     47223,
+     49973,
+     207785,
+     47225,
+     545183,
+     1655003
+    ],
+    "default_photo": {
+     "license_code": "cc-by-nc",
+     "attribution": "(c) a photographer, some rights reserved (CC BY-NC), uploaded by a photographer",
+     "medium_url": "https://inaturalist-open-data.s3.amazonaws.com/photos/29071453/medium.jpg"
+    }
+   }
+  }
+ ]
+}

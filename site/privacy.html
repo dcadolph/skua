@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skua Privacy</title>
+<meta name="description" content="What the Skua weather app sends, and to whom.">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05060a">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<style>
+  :root {
+    --bg: #05060a;
+    --bg-glow: #0d1626;
+    --fg: #f0f2fa;
+    --mist: #c3c9da;
+    --dim: #8f99b3;
+    --bolt: #f0f2fa;
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 4rem 16px 6rem;
+    background: var(--bg);
+    background-image: radial-gradient(ellipse 90% 40rem at 50% 0%, var(--bg-glow), var(--bg) 70%);
+    background-repeat: no-repeat;
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+    font-size: 17px;
+    line-height: 1.65;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  main, footer {
+    max-width: 62ch;
+    margin: 0 auto;
+  }
+
+  h1, h2 { font-family: ui-serif, "New York", "Iowan Old Style", Georgia, serif; }
+
+  h1 {
+    font-size: clamp(1.8rem, 1.4rem + 1.6vw, 2.4rem);
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    margin: 0 0 0.4rem;
+  }
+
+  .effective {
+    margin: 0 0 2.5rem;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+
+  h2 {
+    font-size: 1.05rem;
+    font-weight: 600;
+    margin: 2.5rem 0 0.6rem;
+  }
+
+  p { margin: 0 0 1rem; color: var(--mist); }
+
+  ul { margin: 0 0 1rem; padding-left: 1.2rem; color: var(--mist); }
+
+  li { margin-bottom: 0.4rem; }
+
+  a { color: var(--bolt); }
+
+  .mark {
+    display: block;
+    width: 2rem;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--bolt);
+    opacity: 0.85;
+    margin-bottom: 2.5rem;
+  }
+
+  footer {
+    margin-top: 4rem;
+    font-size: 0.75rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--dim);
+  }
+</style>
+</head>
+<body>
+  <main>
+    <span class="mark"></span>
+    <h1>Privacy</h1>
+    <p class="effective">Effective December 9, 2026</p>
+
+    <p>Skua has no servers, no accounts, and no analytics. We do not collect, receive, or store
+      anything about you. The app talks directly to public weather sources from your device, and
+      this page lists what each one receives.</p>
+
+    <h2>What leaves your device</h2>
+    <ul>
+      <li>Apple Weather and Open-Meteo receive the coordinates of the place you are viewing, to
+        return its forecast, air quality, marine, and lightning data. Open-Meteo also receives the
+        text you type into place search.</li>
+      <li>The National Weather Service receives coordinates for severe alerts. NOAA Tides and
+        Currents receives only the ID of the nearest tide station, which the app picks on the
+        device.</li>
+      <li>iNaturalist receives the coordinates of the place you are viewing, rounded to about
+        ten meters, to list wildlife reported nearby. Wildlife photos load from iNaturalist's
+        photo hosts with no location.</li>
+      <li>RainViewer and the NOAA aurora feed receive no location. Wikipedia receives only
+        today's date, and a wildlife article only when you tap to open it.</li>
+      <li>If you are signed in to iCloud, your places, plans, layouts, and settings
+        sync between your own devices through Apple's iCloud key-value storage. We cannot read
+        it.</li>
+      <li>On Apple Watch, the watch app gets your chosen place, units, and alert settings, and
+        fresh weather for its complications, from your own iPhone.</li>
+    </ul>
+    <p>Each of these services handles requests under its own privacy policy.</p>
+
+    <h2>What stays on your device</h2>
+    <ul>
+      <li>Your saved places, plans, dashboard layouts, and settings, apart from the iCloud sync above.</li>
+      <li>Calendar events. With your permission, Skua reads your events for the next ten days to
+        show the weather each one gets, and never sends them anywhere.</li>
+      <li>The skua's voice. Every line comes from a bank built into the app.</li>
+    </ul>
+
+    <h2>Tracking</h2>
+    <ul>
+      <li>No accounts and no sign-in.</li>
+      <li>No analytics, telemetry, crash reporting, or advertising.</li>
+      <li>No cookies and no device fingerprinting.</li>
+    </ul>
+
+    <h2>Children</h2>
+    <p>Skua gathers no personal information from anyone of any age. It is not directed at
+      children.</p>
+
+    <h2>Changes</h2>
+    <p>If Skua ever adds a hosted service, this page will describe exactly what it does before it
+      ships.</p>
+
+    <h2>Contact</h2>
+    <p>Questions about privacy: <a href="mailto:d.adolph.atx@gmail.com?subject=Skua">d.adolph.atx@gmail.com</a>.</p>
+  </main>
+  <footer><a href="./">Skua</a></footer>
+</body>
+</html>

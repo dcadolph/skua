@@ -1,0 +1,13 @@
+# The App Store iPhone set, in store order: a shot, a tab, then its headline.
+# frame.swift reads this. Headlines are sentence case, no period, six words
+# at most, and two lines at most.
+01-forecast.png	The forecast in plain words
+20-radar.png	Live radar, frame by frame
+store-lock-board.png	Rain timing on your Lock Screen
+30-skua.png	Meet Bonxie, a retired seabird biologist
+store-home-board.png	Today's forecast at a glance
+store-rain-activity.png	Watch the rain arrive live
+02-forecast-1.png	Your day, planned around the weather
+03-forecast-2.png	Wildlife spotted near you this week
+06-forecast-5.png	Conditions, graphs, and the week ahead
+07-forecast-6.png	Seven days, air quality, and tides

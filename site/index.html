@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skua: the weather app that reads your calendar</title>
+<meta name="description" content="Skua checks the forecast against what's on your calendar today, and Bonxie tells you what to do about it. Free for the Mac. iPhone and Apple Watch are in testing.">
+<link rel="canonical" href="https://skuaweather.com/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://skuaweather.com/">
+<meta property="og:title" content="Skua: the weather app that reads your calendar">
+<meta property="og:description" content="A free weather app with a bird who keeps the log.">
+<meta property="og:image" content="https://skuaweather.com/share-2026-12-21.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-180.png">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#24324a">
+<link rel="stylesheet" href="style.css?v=2026-12-22">
+<noscript><style>.day, .voice, .looks { display: none; }</style></noscript>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="brand" href="#main"><img src="icon-56.png" width="30" height="30" alt="">Skua</a>
+  <a class="get" href="#get">Get Skua</a>
+</div></header>
+
+<main id="main">
+<section class="hero">
+  <canvas id="sky" aria-hidden="true"></canvas><canvas id="was" aria-hidden="true"></canvas>
+  <div class="wrap stage">
+    <h1>The weather app that reads your calendar</h1>
+    <div class="copy">
+      <p class="lede">Skua checks the forecast against what you've got on today. Then Bonxie, the bird who keeps its weather log, tells you what to do about it.</p>
+      <div class="go" id="go-mac">
+        <a class="button" href="Skua-macOS.zip" download>Download for Mac</a>
+        <p class="note">Free, for macOS 14 or later. <a href="#next">iPhone and Apple Watch are next.</a></p>
+      </div>
+      <div class="go" id="go-phone" hidden>
+        <button class="button send" type="button">Send this page to your Mac</button>
+        <p class="note">Free, for macOS 14 or later. <a href="#next">iPhone and Apple Watch are next.</a></p>
+      </div>
+    </div>
+    <div class="say" aria-live="polite">
+      <p class="what"><span id="what">Soccer practice at 5:30 PM</span><span class="chip Rough" id="chip">Rough</span></p>
+      <p class="line" id="line">Rain sits right on it. You're likely locked in, so pack real cover and mind the footing.</p>
+    </div>
+    <div class="bird" id="bird">
+      <img data-o="rain" class="on" fetchpriority="high" src="img/bonxie-rain.webp" width="940" height="1010" alt="Bonxie, a round cream and gray seabird, in a yellow oilskin coat and hat.">
+      <img data-o="clear" src="img/bonxie-clear.webp" width="940" height="1010" alt="">
+      <img data-o="night" src="img/bonxie-night.webp" width="940" height="1010" alt="">
+    </div>
+    <div class="day">
+      <ul id="day">
+        <li><button type="button" aria-pressed="false"><span>7:30 AM</span><b>Morning run</b><span>57°, clear</span></button></li>
+        <li><button type="button" aria-pressed="false"><span>12:30 PM</span><b>Lunch outside</b><span>72°, some cloud</span></button></li>
+        <li><button type="button" aria-pressed="true"><span>5:30 PM</span><b>Soccer practice</b><span>64°, rain</span></button></li>
+        <li><button type="button" aria-pressed="false"><span>9:00 PM</span><b>Nothing planned</b><span>58°, clear</span></button></li>
+      </ul>
+      <button class="still" id="still" type="button">Stop the rain</button>
+    </div>
+  </div>
+</section>
+
+<section class="log" id="bonxie"><div class="wrap row">
+  <div>
+    <h2>Bonxie writes it all down</h2>
+    <p class="body">She's a great skua and a retired field ornithologist. She spent forty summers at a seabird colony on a windy North Atlantic headland, keeping the station's weather log by hand. She never stopped, and now she keeps it for wherever you are.</p>
+    <p class="body">If you'd rather skip the stories, switch her to Plain.</p>
+    <div class="voice" role="group" aria-label="Voice">
+      <button type="button" data-v="b" aria-pressed="true">Bonxie</button><button type="button" data-v="p" aria-pressed="false">Plain</button>
+    </div>
+  </div>
+  <ul class="page" id="page">
+    <li><img src="img/log-rain.webp" width="176" height="176" alt="" loading="lazy"><div><h3>Rain</h3><p data-p="Rain at the moment. Take an umbrella.">Rain at 48°. Agnes, who counted puffins, put the kettle on whenever it rained like this.</p></div></li>
+    <li><img src="img/log-fog.webp" width="176" height="176" alt="" loading="lazy"><div><h3>Fog</h3><p data-p="A foggy start. Take it slow on the road.">Fog, 52°. I once waited three days on a sea stack for fog like this to lift. Drive slow.</p></div></li>
+    <li><img src="img/log-hot.webp" width="176" height="176" alt="" loading="lazy"><div><h3>Heat</h3><p data-p="It feels like 106° out there. Take the heat seriously.">98°, feels like 106°. Vultures will be up on the thermals. Stay in the shade and drink water.</p></div></li>
+    <li class="wide"><h3>When the forecast moves</h3><p><em>1:15 PM correction: rain now due about 3 hours earlier than the 7:10 AM forecast.</em></p></li>
+    <li class="wide warn"><h3>When there's a warning, no stories in either voice</h3><p>Severe thunderstorm warning until 6:15 PM. For your protection move to an interior room on the lowest floor of a building.</p></li>
+  </ul>
+</div></section>
+
+<section class="week" id="plans"><div class="wrap row">
+  <div>
+    <h2>She'll tell you which day to save</h2>
+    <p class="body">Flight Plan reads today and the week ahead. It finds your best hour outside, checks the weather for what's on your calendar, and picks a day to save.</p>
+    <p class="body">This is what it said in Miami on December&nbsp;9. The beach walk is a sample.</p>
+  </div>
+  <div class="shot"><picture>
+    <source media="(min-width: 760px)" srcset="img/plan-mac.webp" width="1740" height="1272">
+    <img src="img/plan-phone.webp" width="1098" height="1551" loading="lazy" alt="Flight Plan in Skua: Lovely around 4 PM, 81 degrees, calm, the day showing off. My pick for an hour outside. Beach walk at 2:30 PM under clear skies, best hour at 4 PM, golden light at 4:50 PM. Saturday's the one to bank on. Monday pours, so plan around it. Tomorrow showers, Friday clear, Saturday best, Sunday wet, Monday and Tuesday washouts.">
+  </picture></div>
+</div></section>
+
+<section class="mac" id="mac"><div class="wrap">
+  <h2>The Mac app is ready</h2>
+  <p class="body">It's one window with the whole day in it. Point at any hour and the dashboard reads that hour, Bonxie included.</p>
+  <div class="shot"><picture>
+    <source media="(min-width: 760px)" srcset="img/mac-now.webp" width="2500" height="930">
+    <img src="img/mac-now-small.webp" width="952" height="1150" alt="The top of the Skua dashboard on a Mac: 60 degrees and mostly cloudy, Bonxie's log beside it, and the next 24 hours underneath.">
+  </picture></div>
+  <p class="cap">Every reading says how old it is.</p>
+  <div class="shot scroll" tabindex="0" role="group" aria-label="Ten days by the hour, scrolls sideways on a small screen"><img src="img/mac-grid.webp" width="2500" height="894" loading="lazy" alt="Ten days by the hour: a row for each day and a colored square for each hour, showing the temperature."></div>
+  <p class="cap">The next ten days, hour by hour. Change the squares to rain, wind or cloud and the good stretches stand out.</p>
+</div></section>
+
+<section class="wild"><div class="wrap row">
+  <div>
+    <h2>Also, there's a loon about</h2>
+    <p class="body">Skua lists the birds and animals people have reported near you, and picks one each day to show you properly.</p>
+    <p class="body">When rain is on its way out, Bonxie will mention that birds tend to come out to feed in the first dry hour.</p>
+  </div>
+  <div class="shot"><img src="img/loon.webp" width="1020" height="985" loading="lazy" alt="Wildlife nearby in Skua: a red-throated loon in flight, the creature of the day, with 8 reports this week. Photo by Matt Felperin, CC BY."></div>
+</div></section>
+
+<section class="next" id="next"><div class="wrap row">
+  <div>
+    <h2>iPhone and Apple Watch are next</h2>
+    <p class="body">Both are in testing. The watch taps you about five minutes before rain starts, and you can build your own complications for it.</p>
+    <fieldset class="looks" id="looks"><legend>Six looks come with it</legend></fieldset>
+  </div>
+  <div class="gear" id="watch">
+    <div class="phone"><img id="phone" src="img/phone-storm.webp" width="402" height="874" loading="lazy" alt="Skua on an iPhone, in the Storm look."></div>
+    <div class="watches">
+      <div class="watch"><img src="img/watch-now.webp" width="422" height="514" loading="lazy" alt="Skua on Apple Watch: 44 degrees and cloudy, rain starting around 1:22 PM, in 25 minutes, stopping about 11 minutes later."></div>
+      <div class="board"><img src="img/watch-gauges.webp" width="776" height="792" loading="lazy" alt="Seven Skua complications: rain, humidity, UV, temperature, wind and sunset."></div>
+    </div>
+  </div>
+</div></section>
+
+<section class="end" id="get">
+  <div class="wrap row">
+    <div class="say2">
+      <h2>It's free, and it keeps to itself</h2>
+      <p class="body">There are no ads, nothing to sign up for and no paid version. Skua has no server of its own, so the app asks the weather services directly, and your calendar never leaves your device.</p>
+      <div class="go"><a class="button" href="Skua-macOS.zip" download>Download for Mac</a>
+      <p class="note">macOS 14 or later, notarized by Apple. <a href="#get" class="send">Send this page to another device</a></p></div>
+    </div>
+    <div class="night"><img src="img/bonxie-night.webp" width="940" height="1010" loading="lazy" alt="Bonxie at night, looking up with a headlamp on."></div>
+  </div>
+  <div class="low"><div class="wrap">
+    <nav aria-label="Footer"><a href="features.html">Everything in Skua</a><a href="features.html#data">Where the data comes from</a><a href="privacy.html">Privacy</a><a href="mailto:d.adolph.atx@gmail.com?subject=Skua">Contact</a></nav>
+    <p>The day at the top of this page is a sample, and the lines are Bonxie's own. App pictures show recorded forecasts. Flight Plan is Miami on December 9, 2026, and the rest are Monterey, California, on December 20, 2026. The watch forecast is Dallas, and the complications are drawn by the app, not photographed on a watch face.</p>
+  </div></div>
+</section>
+</main>
+<script src="sky.js?v=2026-12-21"></script>
+<script src="page.js?v=2026-12-21"></script>
+</body>
+</html>

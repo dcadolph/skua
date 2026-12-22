@@ -1,0 +1,351 @@
+# XcodeGen manifest. Regenerate the project any time with: xcodegen generate
+name: Skua
+options:
+  bundleIdPrefix: com.dcadolph
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+    watchOS: "11.0"
+targets:
+  Skua:
+    type: application
+    platform: iOS
+    sources:
+      - Skua
+    info:
+      path: Skua/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        UILaunchScreen: {}
+        UIUserInterfaceStyle: Dark
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocationWhenInUseUsageDescription: Skua uses your location to show the weather where you are.
+        ITSAppUsesNonExemptEncryption: false
+        NSCalendarsUsageDescription: Skua reads your calendar to weather-check your day and flag events the sky will mess with.
+        NSCalendarsFullAccessUsageDescription: Skua reads your calendar to weather-check your day and flag events the sky will mess with.
+        CFBundleIcons:
+          CFBundleAlternateIcons:
+            Bolt:
+              CFBundleIconFiles: [Bolt]
+            Ember:
+              CFBundleIconFiles: [Ember]
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [com.dcadolph.skua.refresh]
+        NSSupportsLiveActivities: true
+        CFBundleURLTypes:
+          - CFBundleURLName: com.dcadolph.Skua
+            CFBundleURLSchemes: [skua]
+    settings:
+      base:
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        TARGETED_DEVICE_FAMILY: 1
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: Skua/Skua.entitlements
+    scheme:
+      testTargets:
+        - SkuaTests
+    dependencies:
+      - target: SkuaWidgets
+        embed: true
+      - target: SkuaWatch
+        embed: true
+      - framework: Frameworks/SkuaCore.xcframework
+        embed: true
+        codeSign: true
+  SkuaMac:
+    type: application
+    platform: macOS
+    sources:
+      - path: Skua
+        excludes:
+          - SkuaApp.swift
+          - ContentView.swift
+          - Info.plist
+          - Skua.entitlements
+          - AltIcons
+      - path: SkuaMac
+        excludes:
+          - SkuaMacWidgets.entitlements
+          - Widgets-Info.plist
+    info:
+      path: SkuaMac/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        LSApplicationCategoryType: public.app-category.weather
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSLocationUsageDescription: Skua uses your location to show the weather where you are.
+        NSLocationWhenInUseUsageDescription: Skua uses your location to show the weather where you are.
+        ITSAppUsesNonExemptEncryption: false
+        NSCalendarsUsageDescription: Skua reads your calendar to weather-check your day and flag events the sky will mess with.
+        NSCalendarsFullAccessUsageDescription: Skua reads your calendar to weather-check your day and flag events the sky will mess with.
+    settings:
+      base:
+        PRODUCT_NAME: Skua
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        ENABLE_HARDENED_RUNTIME: YES
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: SkuaMac/SkuaMac.entitlements
+    dependencies:
+      - target: SkuaMacWidgets
+        embed: true
+      - framework: Frameworks/SkuaCore.xcframework
+        embed: true
+        codeSign: true
+  SkuaMacWidgets:
+    type: app-extension
+    platform: macOS
+    sources:
+      - SkuaWidgets
+      - Skua/Models.swift
+      - Skua/SkuaClient.swift
+      - Skua/WeatherKitProvider.swift
+      - Skua/SharedStore.swift
+      - Skua/Theme.swift
+      - Skua/PaletteChoice.swift
+      - Skua/FlightPlanModel.swift
+      - Skua/FixtureReplay.swift
+      - Skua/WatchMetrics.swift
+      - Skua/WatchDesigns.swift
+      - Skua/GaugeViews.swift
+      - Skua/WatchMoments.swift
+      - Skua/Nowcast.swift
+      - Skua/BonxieArt.swift
+      - Skua/WatchRoute.swift
+      - Skua/PhoneWidgets.swift
+      - Skua/WidgetPlaces.swift
+      - Skua/WidgetFaces.swift
+      - Skua/DayFace.swift
+      - SkuaWatch/Assets.xcassets
+    info:
+      path: SkuaMac/Widgets-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.Widgets
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: SkuaMac/SkuaMacWidgets.entitlements
+    dependencies:
+      - framework: Frameworks/SkuaCore.xcframework
+        embed: false
+  SkuaWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SkuaWidgets
+      - Skua/Models.swift
+      - Skua/SkuaClient.swift
+      - Skua/WeatherKitProvider.swift
+      - Skua/SharedStore.swift
+      - Skua/Theme.swift
+      - Skua/PaletteChoice.swift
+      - Skua/FlightPlanModel.swift
+      - Skua/FixtureReplay.swift
+      - Skua/WatchMetrics.swift
+      - Skua/WatchDesigns.swift
+      - Skua/GaugeViews.swift
+      - Skua/WatchMoments.swift
+      - Skua/Nowcast.swift
+      - Skua/BonxieArt.swift
+      - Skua/WatchRoute.swift
+      - Skua/PhoneWidgets.swift
+      - Skua/WidgetPlaces.swift
+      - Skua/WidgetFaces.swift
+      - Skua/DayFace.swift
+      - Skua/RainActivity.swift
+      - Skua/RainActivityViews.swift
+      - Skua/ControlSnapshot.swift
+      - SkuaWatch/Assets.xcassets
+    info:
+      path: SkuaWidgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        NSWidgetWantsLocation: true
+        NSLocationWhenInUseUsageDescription: Skua uses your location to show the weather where you are.
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.Widgets
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        TARGETED_DEVICE_FAMILY: 1
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: SkuaWidgets/SkuaWidgets.entitlements
+    dependencies:
+      - framework: Frameworks/SkuaCore.xcframework
+        embed: false
+  SkuaWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - SkuaWatch
+      - SkuaWatchWidgets/ComplicationViews.swift
+      - SkuaWatchWidgets/Slot.swift
+      - Skua/WatchRoute.swift
+      - SkuaWatchWidgets/ReadySpecs.swift
+      - SkuaWatchWidgets/CustomComplication.swift
+      - SkuaWatchWidgets/DesignComplications.swift
+      - SkuaWatchWidgets/Timelines.swift
+      - Skua/WatchMetrics.swift
+      - Skua/WatchDesigns.swift
+      - Skua/GaugeViews.swift
+      - Skua/WatchMoments.swift
+      - Skua/WatchSync.swift
+      - Skua/FixtureReplay.swift
+      - Skua/Models.swift
+      - Skua/WeatherKitProvider.swift
+      - Skua/SharedStore.swift
+      - Skua/Theme.swift
+      - Skua/FlightPlanModel.swift
+      - Skua/Nowcast.swift
+      - Skua/BonxieArt.swift
+      - Skua/RainAlert.swift
+    info:
+      path: SkuaWatch/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: com.dcadolph.Skua
+        NSLocationWhenInUseUsageDescription: Skua uses your location to show the weather where you are.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.watchkitapp
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: SkuaWatch/SkuaWatch.entitlements
+    scheme:
+      testTargets:
+        - SkuaWatchTests
+    dependencies:
+      - target: SkuaWatchWidgets
+        embed: true
+  SkuaWatchWidgets:
+    type: app-extension
+    platform: watchOS
+    sources:
+      - SkuaWatchWidgets
+      - SkuaWatch/WatchCache.swift
+      - SkuaWatch/Assets.xcassets
+      - Skua/WatchRoute.swift
+      - Skua/WatchMetrics.swift
+      - Skua/WatchDesigns.swift
+      - Skua/GaugeViews.swift
+      - Skua/WatchMoments.swift
+      - Skua/BonxieArt.swift
+      - Skua/Models.swift
+      - Skua/WeatherKitProvider.swift
+      - Skua/SharedStore.swift
+      - Skua/Theme.swift
+      - Skua/FlightPlanModel.swift
+      - Skua/Nowcast.swift
+    info:
+      path: SkuaWatchWidgets/Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDisplayName: Skua
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.watchkitapp.Widgets
+        MARKETING_VERSION: 0.32.0
+        CURRENT_PROJECT_VERSION: 9
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+        CODE_SIGN_ENTITLEMENTS: SkuaWatchWidgets/SkuaWatchWidgets.entitlements
+  SkuaTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - SkuaTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.SkuaTests
+        TARGETED_DEVICE_FAMILY: 1
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - target: Skua
+  SkuaWatchTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources:
+      - SkuaWatchTests
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.SkuaWatchTests
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - target: SkuaWatch
+  SkuaShots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SkuaShots
+        excludes:
+          - miami
+          - shoot.sh
+          - frame.swift
+          - store.txt
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.SkuaShots
+        TARGETED_DEVICE_FAMILY: 1
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - target: Skua
+schemes:
+  SkuaShots:
+    build:
+      targets:
+        Skua: all
+        SkuaShots: [test]
+    test:
+      config: Debug
+      targets:
+        - SkuaShots
