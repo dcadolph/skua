@@ -113,7 +113,7 @@ struct FlightPlanCard: View {
             content = ("calendar", v.color, e.title, e.start.startClock(), eventHint(e, v))
         case .moment(let w):
             let brief = FlightPlan.brief(for: w)
-            content = (w.icon, w.tint, brief.label, w.at.startClock(in: PlaceClock.zone), brief.sub)
+            content = (w.icon, w.tint, brief.label, w.namesHour ? w.at.startClock(in: PlaceClock.zone) : w.title, brief.sub)
         }
         return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top) {
@@ -221,10 +221,11 @@ struct FlightMomentSheet: View {
     var body: some View {
         MomentDetailScaffold(dismiss: dismiss) {
             DetailHeader(icon: moment.icon, tint: moment.tint, title: moment.title,
-                         when: "\(moment.at.placeTime) · \(FlightPlan.countdown(to: moment.at))")
+                         when: moment.namesHour
+                             ? "\(moment.at.placeTime) · \(FlightPlan.countdown(to: moment.at))" : moment.detail ?? "")
             BirdRead(text: FlightPlan.take(for: moment))
             if !window.isEmpty { HourWindow(hours: window, daily: forecast.daily) }
-            if moment.at > Date() {
+            if moment.namesHour, moment.at > Date() {
                 RemindButton(at: moment.at, title: moment.title, message: FlightPlan.take(for: moment), reminded: $reminded)
             }
         }
@@ -386,7 +387,7 @@ struct VerdictBlock: View {
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, 9).padding(.vertical, 4)
                     .background(verdict.color, in: Capsule())
-                Text("\(verdict.lo)°–\(verdict.hi)°")
+                Text(tempRange(verdict.lo, verdict.hi, joint: "–"))
                     .typeFont(size: 13, weight: .semibold, design: .serif).foregroundStyle(Theme.text)
                 if verdict.chance >= 20 {
                     Text("· \(verdict.chance)% \(verdict.falls)").typeFont(size: 12).foregroundStyle(Theme.rain)

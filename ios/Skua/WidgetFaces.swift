@@ -240,7 +240,7 @@ struct LegendRow: View {
                 .widgetAccentable()
                 .frame(width: 18)
             VStack(alignment: .leading, spacing: 0) {
-                Text(metric == .sun ? (reading?.label ?? metric.title) : metric.title)
+                Text(metric == .sun ? (reading?.label ?? metric.title) : reading?.heading ?? metric.title)
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(palette.text)
                 if let detail = note ?? reading?.detail {

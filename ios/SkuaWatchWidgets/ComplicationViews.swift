@@ -84,7 +84,13 @@ struct MetricView: View {
         SlotReader { slot in
             if let fc = entry.fc, let first = metrics.first {
                 if let r = MetricReader.read(first, fc, at: entry.date) {
-                    draw(r, fc: fc, slot: slot)
+                    if let spoken = r.spoken, layout != .trio {
+                        draw(r, fc: fc, slot: slot)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(spoken)
+                    } else {
+                        draw(r, fc: fc, slot: slot)
+                    }
                 } else if layout == .trio && slot.family == .accessoryRectangular {
                     trio(fc, slot: slot)
                 } else {
@@ -394,7 +400,7 @@ struct BigMetric: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             VStack(alignment: .leading, spacing: 0) {
-                Label(title ?? (r.metric == .sun ? r.label : r.metric.title), systemImage: r.symbol)
+                Label(r.heading ?? title ?? (r.metric == .sun ? r.label : r.metric.title), systemImage: r.symbol)
                     .font(.footnote)
                     .lineLimit(1)
                     .foregroundStyle(slot.paint(r.tint))

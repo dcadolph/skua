@@ -171,6 +171,14 @@ enum Scenarios {
         cold.dewC = -43
         cold.uv = 0
 
+        var leastRisky = Weather()
+        leastRisky.condition = "Thunderstorms"
+        leastRisky.prob = 35
+
+        var stayIn = Weather()
+        stayIn.condition = "Thunderstorms"
+        stayIn.prob = 70
+
         var night = Weather()
         night.isDay = false
         night.condition = "Clear"
@@ -196,6 +204,8 @@ enum Scenarios {
             make("snow-c", snow, imperial: false),
             make("heat-f", heat, place: "Llanfairpwllgwyngyll"),
             make("cold-f", cold),
+            make("least-risky", leastRisky),
+            make("stay-in", stayIn),
             make("night", night),
             make("kolkata", Weather(), imperial: false, place: "Kolkata", zone: "Asia/Kolkata"),
             make("sparse", sparse),

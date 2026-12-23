@@ -274,6 +274,11 @@ func gradeFromStats(_ s: WindowStats) -> (grade: String, hazard: String, rough: 
     return ("Good", s.fog ? "fog" : "clear", false)
 }
 
+// tempRange writes a low and a high as shown, one number when they round to the same.
+func tempRange(_ lo: Int, _ hi: Int, joint: String = " to ") -> String {
+    lo == hi ? "\(lo)°" : "\(lo)°\(joint)\(hi)°"
+}
+
 // gradeColor maps a grade to its color.
 func gradeColor(_ grade: String) -> Color {
     grade == "Good" ? Theme.green : grade == "Fair" ? Theme.amber : Theme.warn

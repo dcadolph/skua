@@ -48,11 +48,13 @@ struct ItineraryWidget: View {
             Spacer(minLength: 0)
             if let w = next {
                 Image(systemName: w.icon).font(.system(size: 26)).foregroundStyle(w.tint)
-                Text(w.title).font(.system(size: 15, weight: .semibold, design: .serif))
+                Text(w.headline).font(.system(size: 15, weight: .semibold, design: .serif))
                     .foregroundStyle(palette.text).lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(w.isNow ? "Now" : FlightPlan.countdown(to: w.at))
-                    .font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
+                if w.namesHour {
+                    Text(w.isNow ? "Now" : FlightPlan.countdown(to: w.at))
+                        .font(.system(size: 12, weight: .semibold)).foregroundStyle(palette.muted)
+                }
             }
             Spacer(minLength: 0)
         }
@@ -95,20 +97,22 @@ struct ItineraryWidget: View {
             Image(systemName: w.icon).font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(w.tint).frame(width: 20)
             VStack(alignment: .leading, spacing: 1) {
-                Text(w.title).font(.system(size: 13, weight: .semibold))
+                Text(detail ? w.title : w.headline).font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(palette.text).lineLimit(1)
                 if detail, let d = w.detail {
                     Text(d).font(.system(size: 11)).foregroundStyle(palette.muted).lineLimit(1)
                 }
             }
             Spacer(minLength: 4)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text(w.isNow ? "Now" : w.at.formatted(date: .omitted, time: .shortened))
-                    .font(.system(size: 11, weight: .semibold, design: .monospaced))
-                    .foregroundStyle(w.isNow ? palette.accent : palette.muted)
-                if !w.isNow {
-                    Text(FlightPlan.countdown(to: w.at)).font(.system(size: 9))
-                        .foregroundStyle(palette.muted.opacity(0.7))
+            if w.namesHour {
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(w.isNow ? "Now" : w.at.formatted(date: .omitted, time: .shortened))
+                        .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                        .foregroundStyle(w.isNow ? palette.accent : palette.muted)
+                    if !w.isNow {
+                        Text(FlightPlan.countdown(to: w.at)).font(.system(size: 9))
+                            .foregroundStyle(palette.muted.opacity(0.7))
+                    }
                 }
             }
         }

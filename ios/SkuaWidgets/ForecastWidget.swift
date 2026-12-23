@@ -373,7 +373,7 @@ struct AccessoryInline: View {
             }
         case .flightPlan:
             if let w = nextFlightStop(entry) {
-                Label("\(w.title) \(w.at.startClock())", systemImage: "paperplane.fill")
+                Label(w.namesHour ? "\(w.title) \(w.at.startClock())" : w.headline, systemImage: "paperplane.fill")
             } else {
                 Label("Clear run ahead", systemImage: "paperplane.fill")
             }
@@ -411,9 +411,11 @@ struct AccessoryCircular: View {
         case .flightPlan:
             if let w = nextFlightStop(entry) {
                 VStack(spacing: 0) {
-                    Image(systemName: w.icon).font(.system(size: 15))
-                    Text(FlightPlan.countdown(to: w.at).replacingOccurrences(of: "in ", with: ""))
-                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: w.icon).font(.system(size: w.namesHour ? 15 : 20))
+                    if w.namesHour {
+                        Text(FlightPlan.countdown(to: w.at).replacingOccurrences(of: "in ", with: ""))
+                            .font(.system(size: 11, weight: .semibold))
+                    }
                 }
             } else {
                 Image(systemName: "paperplane.fill").font(.system(size: 18))
@@ -467,7 +469,7 @@ struct AccessoryRectangular: View {
                 .font(.system(size: 13, weight: .semibold)).widgetAccentable()
             if let w = nextFlightStop(entry) {
                 Text(w.title).font(.system(size: 14, weight: .medium)).lineLimit(1)
-                Text("\(w.at.startClock()) · \(FlightPlan.countdown(to: w.at))")
+                Text(w.namesHour ? "\(w.at.startClock()) · \(FlightPlan.countdown(to: w.at))" : w.detail ?? "")
                     .font(.system(size: 12)).opacity(0.9)
             } else {
                 Text("A calm run through the day").font(.system(size: 13)).opacity(0.9).lineLimit(2)

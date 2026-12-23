@@ -21,8 +21,13 @@ struct DayPlan: Identifiable {
     let grade: String
     // score ranks the day against the others, higher being kinder to be out in.
     let score: Double
-    // best is the most comfortable daylight hour, when the hourly reaches that far.
+    // best is the daylight hour to be out in, when the hourly reaches that far and there
+    // is one.
     let best: HourlyPoint?
+    // trouble is set when every daylight hour has a hazard.
+    let trouble: Trouble?
+    // staysIn reports a day with no hour to go out in.
+    var staysIn: Bool { trouble?.staysIn ?? false }
     var id: Date { day.date }
     // date is when the day is, for naming and ordering.
     var date: Date { day.date }
@@ -48,10 +53,11 @@ enum FlightWeek {
                 rain: dayRain([day]), kinds: kinds(of: day, in: forecast))
             let graded = gradeFromStats(stats)
             let mark = character(hazard: graded.hazard, rough: graded.rough, stats: stats, day: day)
+            let pick = bestDaylightHour(for: day, in: forecast)
             return DayPlan(
                 day: day, label: mark.label, category: mark.label, tint: mark.tint,
                 hazard: graded.hazard, grade: graded.grade, score: statsScore(stats),
-                best: bestDaylightHour(for: day, in: forecast))
+                best: pick.hour, trouble: pick.trouble)
         }
         return varyLabels(base)
     }
@@ -107,17 +113,23 @@ enum FlightWeek {
         }
     }
 
+    // isKinder orders days from the worst to be out in to the best, with a day to stay
+    // in below any other.
+    static func isKinder(_ a: DayPlan, _ b: DayPlan) -> Bool {
+        a.staysIn == b.staysIn ? a.score < b.score : a.staysIn
+    }
+
     // read is the week in one plain line: the day to bank on and the day to dodge,
     // in the skua's voice. Nil when there are too few days to compare.
     static func read(_ days: [DayPlan]) -> String? {
         guard days.count >= 2 else { return nil }
-        guard let best = days.max(by: { $0.score < $1.score }),
-            let worst = days.min(by: { $0.score < $1.score }) else { return nil }
+        guard let best = days.max(by: isKinder),
+            let worst = days.min(by: isKinder) else { return nil }
         let bestName = dayName(best.date)
         let worstName = dayName(worst.date)
         let spread = best.score - worst.score
-        let worstBad = worst.grade == "Rough" || isWet(worst.category)
-        let bestGood = best.grade == "Good" && best.score >= 55
+        let worstBad = worst.grade == "Rough" || worst.staysIn || isWet(worst.category)
+        let bestGood = best.grade == "Good" && !best.staysIn && best.score >= 55
 
         if bestGood, worstBad, best.id != worst.id {
             return "\(bestName)'s the one to bank on. \(worstName) \(knock(worst)), so plan around it."
@@ -265,13 +277,20 @@ enum FlightWeek {
     }
 
     // bestDaylightHour is the most comfortable daytime hour, when the hourly
-    // forecast still reaches that day. A Good hour over by sunset comes first, and
-    // an hour of trouble is only the pick when every hour has some.
-    private static func bestDaylightHour(for day: DailyPoint, in forecast: Forecast) -> HourlyPoint? {
+    // forecast still reaches that day. A Good hour over by sunset comes first. When
+    // every hour has a hazard it is the least risky one, or none on a day to stay in.
+    private static func bestDaylightHour(
+        for day: DailyPoint, in forecast: Forecast
+    ) -> (hour: HourlyPoint?, trouble: Trouble?) {
         let hours = daylightRaw(for: day, in: forecast)
+        if let trouble = FlightPlan.trouble(in: hours, comfort: hourScore) {
+            guard case .risky(_, _, let at) = trouble else { return (nil, trouble) }
+            return (hours.first { $0.time == at }, trouble)
+        }
         let good = hours.filter { $0.isGood && (day.sunset <= day.sunrise || $0.isOver(by: day.sunset)) }
         let free = good.isEmpty ? hours.filter { !$0.isTrouble } : good
-        return (free.isEmpty ? hours : free).max(by: { hourScore($0) < hourScore($1) })
+        let safe = free.isEmpty ? hours.filter { $0.hazard == nil } : free
+        return (safe.max(by: { hourScore($0) < hourScore($1) }), nil)
     }
 
     // hourScore rates a single hour for being outside, reusing the window scorer.
@@ -301,7 +320,7 @@ struct WeekAhead: View {
     var body: some View {
         let days = FlightWeek.plans(for: forecast)
         if days.count >= 2, let read = FlightWeek.read(days) {
-            let bestID = days.max(by: { $0.score < $1.score })?.id
+            let bestID = days.max(by: FlightWeek.isKinder)?.id
             VStack(alignment: .leading, spacing: 12) {
                 Rectangle().fill(Theme.hair).frame(height: 1).padding(.vertical, 4)
                 Text("THE WEEK AHEAD")
@@ -360,7 +379,7 @@ struct WeekAhead: View {
     // dayTile is one tappable day: its name and its character. The sky, rain,
     // and temperatures live in the 7-day card, so they are not repeated here.
     private func dayTile(_ dp: DayPlan, isBest: Bool) -> some View {
-        let showBest = isBest && dp.grade == "Good"
+        let showBest = isBest && dp.grade == "Good" && !dp.staysIn
         let label = showBest ? "Best" : dp.label
         let tint = showBest ? Theme.green : dp.tint
         return VStack(alignment: .leading, spacing: 4) {
@@ -407,11 +426,11 @@ struct DayPlanSheet: View {
                 title: FlightWeek.dayName(day.date), when: when)
             BirdRead(text: read)
             DayStatsRow(day: day.day)
-            if let best = day.best { WindowPick(point: best) }
+            if let best = day.best { WindowPick(point: best, trouble: day.trouble) }
             if !hours.isEmpty { HourWindow(hours: hours, daily: forecast.daily) }
             if let best = day.best, best.time > Date() {
                 RemindButton(
-                    at: best.time, title: "\(FlightWeek.dayName(day.date)) — best window",
+                    at: best.time, title: "\(FlightWeek.dayName(day.date)): \(day.trouble == nil ? "best window" : "least risky hour")",
                     message: read, reminded: $reminded)
             }
         }
@@ -450,17 +469,24 @@ struct DayStatsRow: View {
 // WindowPick calls out the day's best hour to be outside.
 struct WindowPick: View {
     let point: HourlyPoint
+    // trouble is set when the hour is only the least risky one.
+    var trouble: Trouble?
+    private var tint: Color { trouble?.tint ?? Theme.green }
+    private var line: String {
+        trouble?.line ?? "Around \(point.time.placeHour), \(f(point.tempC))° and \(point.condition.lowercased())."
+    }
+
     var body: some View {
         HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "figure.walk").typeFont(size: 15).foregroundStyle(Theme.green)
+            Image(systemName: trouble?.hazard.falling.icon ?? "figure.walk").typeFont(size: 15).foregroundStyle(tint)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Best window").typeFont(size: 11, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
-                Text("Around \(point.time.placeHour), \(f(point.tempC))° and \(point.condition.lowercased()).")
+                Text(trouble?.label ?? "Best window").typeFont(size: 11, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
+                Text(line)
                     .typeFont(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
-        .background { TintedTile(tint: Theme.green) }
+        .background { TintedTile(tint: tint) }
     }
 }

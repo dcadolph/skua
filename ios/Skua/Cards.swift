@@ -123,7 +123,7 @@ struct DailyCard: View {
     private func dayDetail(_ d: DailyPoint) -> some View {
         StatGrid(columns: 3, spacing: 12) {
             if let hi = d.apparentHighC, let lo = d.apparentLowC {
-                Stat(label: "Feels", value: "\(f(lo))° to \(f(hi))°", icon: "thermometer.medium", tint: Theme.accent)
+                Stat(label: "Feels", value: tempRange(f(lo), f(hi)), icon: "thermometer.medium", tint: Theme.accent)
             }
             if let sum = d.precipSumMM {
                 Stat(label: "Rain total", value: rainText(sum), icon: "drop.fill", tint: Theme.rain)

@@ -224,6 +224,10 @@ struct MetricReading {
     // precip names what falls in one word, e.g. "Rain" or "Snow", for the
     // rain metrics, nil for the others.
     var precip: String? = nil
+    // heading replaces the metric's title over the reading, nil to keep it.
+    var heading: String? = nil
+    // spoken is what VoiceOver reads for the whole complication, nil to read its parts.
+    var spoken: String? = nil
 }
 
 // MetricPoint is one point of a metric's chart.
@@ -388,6 +392,16 @@ enum MetricReader {
                     symbol: "moon.zzz.fill", tint: Theme.muted, gauge: nil)
             }
             let hour = best.at.placeHour
+            if let trouble = best.trouble {
+                let value = trouble.staysIn ? trouble.title : hour
+                let line = trouble.staysIn ? best.headline : "\(trouble.label) \(hour), \(trouble.detail)"
+                return MetricReading(
+                    metric: m, label: trouble.label, value: value,
+                    short: trouble.staysIn ? value : hour.replacingOccurrences(of: " ", with: ""), unit: nil,
+                    detail: trouble.detail, corner: trouble.staysIn ? value : "\(hour), \(trouble.chance)%",
+                    inline: line, inlineShort: trouble.staysIn ? value : "\(trouble.label) \(hour)",
+                    symbol: best.icon, tint: trouble.tint, gauge: nil, heading: trouble.label, spoken: line)
+            }
             return MetricReading(
                 metric: m, label: m.label, value: hour, short: hour.replacingOccurrences(of: " ", with: ""), unit: nil,
                 detail: best.detail ?? best.title, corner: "Best \(hour)", inline: "Best hour \(hour)", symbol: m.symbol,

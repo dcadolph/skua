@@ -211,6 +211,115 @@ enum Falling: Int {
     }
 }
 
+// Hazard is the falling weather that decides whether to be outside at all, in the
+// order the grades rank it.
+enum Hazard: Int, CaseIterable {
+    case storm, ice, heavySnow, downpour
+
+    // init names the hazard of a kind of falling weather, nil for the kinds a coat
+    // can handle.
+    init?(_ kind: HourKind?) {
+        switch kind {
+        case .storm: self = .storm
+        case .ice: self = .ice
+        case .heavySnow: self = .heavySnow
+        case .downpour: self = .downpour
+        case .sleet, .snow, .flurries, nil: return nil
+        }
+    }
+
+    // falling is the hazard as falling weather.
+    var falling: Falling {
+        switch self {
+        case .storm: .storm
+        case .ice: .ice
+        case .heavySnow: .heavySnow
+        case .downpour: .downpour
+        }
+    }
+
+    // name is the hazard beside a chance or in a sentence.
+    var name: String {
+        switch self {
+        case .storm: "thunder"
+        case .ice: "ice"
+        case .heavySnow: "heavy snow"
+        case .downpour: "heavy rain"
+        }
+    }
+
+    // likely is the small line when there is no hour to go out in.
+    var likely: String { self == .storm ? "storms likely" : "\(name) likely" }
+
+    // are opens the sentence that says to stay in.
+    var are: String {
+        switch self {
+        case .storm: "Storms are"
+        case .ice: "Ice is"
+        case .heavySnow: "Heavy snow is"
+        case .downpour: "Heavy rain is"
+        }
+    }
+
+    // care is what to do about it for someone who has to go out.
+    var care: String {
+        switch self {
+        case .storm: "Keep a roof in reach."
+        case .ice: "Check the road first."
+        case .heavySnow: "Give it twice the time."
+        case .downpour: "Take the real rain gear."
+        }
+    }
+}
+
+// Trouble is what to say of the daylight left when every hour of it has a hazard.
+enum Trouble: Equatable {
+    // risky is the hour least likely to go wrong, when one is short of Rough.
+    case risky(Hazard, chance: Int, at: Date)
+    // stayIn is the hazard that covers the most hours, when all of them are Rough.
+    case stayIn(Hazard)
+
+    // hazard is the weather behind it.
+    var hazard: Hazard {
+        switch self {
+        case .risky(let hazard, _, _), .stayIn(let hazard): hazard
+        }
+    }
+
+    // chance is the least risky hour's chance, 0 when staying in.
+    var chance: Int { if case .risky(_, let chance, _) = self { chance } else { 0 } }
+
+    // staysIn reports that there is no hour to name.
+    var staysIn: Bool { if case .stayIn = self { true } else { false } }
+
+    // label is the tile's label.
+    var label: String { staysIn ? "Outside" : "Least risky" }
+
+    // title is the stop's title in a list.
+    var title: String { staysIn ? "Stay in" : "Least risky" }
+
+    // detail is the small line.
+    var detail: String {
+        switch self {
+        case .risky(let hazard, let chance, _): "\(chance)% \(hazard.name)"
+        case .stayIn(let hazard): hazard.likely
+        }
+    }
+
+    // line is the longer sentence, for the headline and the sheets.
+    var line: String {
+        switch self {
+        case .risky(let hazard, let chance, let at):
+            "If you have to go out, \(at.placeHour) has the lowest chance of \(hazard.name), \(chance)%. \(hazard.care)"
+        case .stayIn(let hazard):
+            "No good hour outside today. \(hazard.are) likely right up to dark, so stay in if you can."
+        }
+    }
+
+    // tint matches the grade of the hours behind it.
+    var tint: Color { staysIn ? Theme.warn : Theme.amber }
+}
+
 // The grades, the shift search, and the best hour all read an hour's trouble
 // through these, so a storm never counts in one place and not another.
 extension HourlyPoint {
@@ -226,6 +335,16 @@ extension HourlyPoint {
         case .storm, .ice, .heavySnow, .downpour, .sleet: true
         case .snow, .flurries, nil: false
         }
+    }
+
+    // hazard is the weather that makes the hour one to stay in for, nil for none.
+    var hazard: Hazard? { Hazard(kind) }
+
+    // wetPick is the chance to show on a pick likely enough to be wet that it earns no
+    // praise, e.g. "70% rain", nil for a dry one.
+    var wetPick: String? {
+        guard kind != .flurries, precipProb >= (kind == .sleet ? showerChance : 50) else { return nil }
+        return "\(precipProb)% \(falls)"
     }
 
     // isGood reports an hour that grades Good on its own.
@@ -279,6 +398,12 @@ struct Waypoint: Identifiable {
     var ends: Falling?
     // peak is the day's top temperature in Celsius, nil for any other stop.
     var peak: Double?
+    // trouble is set on the pick when every hour left has a hazard.
+    var trouble: Trouble?
+    // namesHour reports a stop with a time to show, which staying in has not.
+    var namesHour: Bool { !(trouble?.staysIn ?? false) }
+    // headline is the stop in one line, for a list with no room for its detail.
+    var headline: String { namesHour ? title : "\(title), \(trouble?.detail ?? "")" }
     var id: String { title + "\(at.timeIntervalSince1970)" }
 }
 
@@ -453,7 +578,9 @@ enum FlightPlan {
         let now = Date()
         let cond = c.condition.lowercased()
         let coming = forecast.hourly.filter { $0.time > now && $0.time < now.addingTimeInterval(14 * 3600) }
-        let window = bestWindow(forecast, now: now)
+        let pick = bestWindow(forecast, now: now)
+        // An hour with a hazard is not one to send anyone out in.
+        let window = pick?.trouble == nil ? pick : nil
         let windowAt = window.map { $0.at.placeHour }
 
         if let l = lightning, l.hasNext, l.next > now, l.next < now.addingTimeInterval(14 * 3600) {
@@ -475,6 +602,7 @@ enum FlightPlan {
             cal.timeZone = PlaceClock.zone
             return falling.stays(hour: cal.component(.hour, from: now))
         }
+        if let trouble = pick?.trouble { return trouble.line }
         if let wetIdx {
             let first = coming[wetIdx]
             // When the spell turns into something worse, say so too.
@@ -524,6 +652,7 @@ enum FlightPlan {
     // rank scores a stop by how much it changes a plan, most useful first. The
     // window and real hazards beat pretty sun events.
     private static func rank(_ w: Waypoint) -> Int {
+        if w.trouble != nil { return 1 }
         if w.starts != nil { return 2 }
         if w.ends != nil { return 7 }
         switch w.icon {
@@ -550,6 +679,7 @@ enum FlightPlan {
             guard falling.isFrozen else { return ("Clears", "sky reopens") }
             return (falling == .ice ? "Ice ends" : falling.ends, "mind the roads")
         }
+        if let trouble = w.trouble { return (trouble.label, trouble.detail) }
         switch w.icon {
         case "figure.walk": return (w.title, w.detail ?? "best time to be out")
         case "cloud.bolt.fill": return ("Storms", "run for cover")
@@ -589,6 +719,7 @@ enum FlightPlan {
     // take is the skua's plain read on what a moment means, used where there is
     // room for a sentence, like the forecast graph on scrub.
     static func take(for w: Waypoint) -> String {
+        if let trouble = w.trouble { return trouble.line }
         if let falling = w.starts { return falling.advice }
         if let falling = w.ends {
             switch falling {
@@ -617,15 +748,32 @@ enum FlightPlan {
         }
     }
 
-    // bestHour is the most comfortable daylight hour still ahead of a moment,
-    // the window stop the card and the watch complication both show.
+    // trouble is the pick from hours that all have a hazard, nil when one is free or
+    // there are none. The lowest chance wins, then the milder hazard, then comfort.
+    static func trouble(in hours: [HourlyPoint], comfort: (HourlyPoint) -> Double) -> Trouble? {
+        let risks = hours.compactMap { h in h.hazard.map { (hour: h, hazard: $0) } }
+        guard !risks.isEmpty, risks.count == hours.count else { return nil }
+        let fair = risks.filter { $0.hour.precipProb < $0.hazard.falling.roughChance }
+        let least = fair.min {
+            ($0.hour.precipProb, -$0.hazard.rawValue, -comfort($0.hour))
+                < ($1.hour.precipProb, -$1.hazard.rawValue, -comfort($1.hour))
+        }
+        if let least { return .risky(least.hazard, chance: least.hour.precipProb, at: least.hour.time) }
+        let counts = Dictionary(grouping: risks, by: \.hazard).mapValues(\.count)
+        return Hazard.allCases.min { (-(counts[$0] ?? 0), $0.rawValue) < (-(counts[$1] ?? 0), $1.rawValue) }
+            .map { .stayIn($0) }
+    }
+
+    // bestHour is the most comfortable daylight hour still ahead of a moment, or the
+    // trouble with all of them: the stop the card and the watch complication both show.
     static func bestHour(for forecast: Forecast, now: Date = Date()) -> Waypoint? {
         bestWindow(forecast, now: now)
     }
 
     // bestWindow is the single most useful stop: when to actually be outside. It
-    // always returns the most comfortable daylight hour ahead, and names it
-    // honestly, from a genuine best window to the least-brutal hour of a hot day.
+    // returns the most comfortable daylight hour ahead and names it honestly, from a
+    // genuine best window to the least-brutal hour of a hot day. When every hour has a
+    // hazard it names the least risky one, or says to stay in.
     private static func bestWindow(_ forecast: Forecast, now: Date) -> Waypoint? {
         guard let today = forecast.daily.first else { return nil }
         let daylight = forecast.hourly.filter {
@@ -633,24 +781,35 @@ enum FlightPlan {
                 && $0.time < now.addingTimeInterval(15 * 3600)
                 && $0.time >= today.sunrise && $0.time <= today.sunset
         }
-        // A Good hour over by sunset comes first. Failing that, an hour of
-        // trouble is only the pick when every hour has some.
+        if let trouble = trouble(in: daylight, comfort: comfortScore), let first = daylight.first {
+            var at = first.time
+            if case .risky(_, _, let hour) = trouble { at = hour }
+            return Waypoint(
+                at: at, isNow: false, icon: trouble.hazard.falling.icon, tint: trouble.tint,
+                title: trouble.title, detail: trouble.detail, trouble: trouble)
+        }
+        // A Good hour over by sunset comes first, then any hour free of trouble, then
+        // sleet, which is wet and slick but no reason to stay in.
         let good = daylight.filter { $0.isGood && $0.isOver(by: today.sunset) }
         let free = good.isEmpty ? daylight.filter { !$0.isTrouble } : good
-        guard let best = (free.isEmpty ? daylight : free).max(by: { comfortScore($0) < comfortScore($1) })
+        let safe = free.isEmpty ? daylight.filter { $0.hazard == nil } : free
+        guard let best = safe.max(by: { comfortScore($0) < comfortScore($1) })
         else { return nil }
         let dayPeak = daylight.map { feels($0) }.max() ?? feels(best)
         let dayLow = daylight.map { feels($0) }.min() ?? feels(best)
         let wind = mph(best.windKph) < 12 ? "calm" : "breezy"
         let title: String
         let detail: String
-        if dayPeak >= 32 {
+        if let wet = best.wetPick {
+            title = "Window"
+            detail = "\(f(best.tempC))°, \(wet)"
+        } else if dayPeak >= 32 {
             title = "Coolest"
             detail = "\(f(best.tempC))°, and that's the mercy on offer"
         } else if dayLow <= 6 {
             title = "Mildest"
             detail = "\(f(best.tempC))°, least frozen you'll get"
-        } else if comfortScore(best) >= 60 {
+        } else if best.isGood, comfortScore(best) >= 60 {
             title = "Best"
             detail = "\(f(best.tempC))°, \(wind), the day showing off"
         } else {
