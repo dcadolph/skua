@@ -37,9 +37,4 @@ enum SharedStore {
         guard !TestRun.isOn, let v = UserDefaults.standard.object(forKey: "skua.imperial") as? Bool else { return }
         defaults.set(v, forKey: "skua.imperial")
     }
-
-    // apiBase reads the backend base URL, defaulting to the dev Mac.
-    static func apiBase() -> String {
-        defaults.string(forKey: "skua.api") ?? "http://192.168.163.219:8090"
-    }
 }
