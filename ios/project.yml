@@ -40,8 +40,8 @@ targets:
             CFBundleURLSchemes: [skua]
     settings:
       base:
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         TARGETED_DEVICE_FAMILY: 1
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
@@ -92,8 +92,8 @@ targets:
       base:
         PRODUCT_NAME: Skua
         PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
         ENABLE_HARDENED_RUNTIME: YES
@@ -142,8 +142,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.Widgets
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
         ENABLE_HARDENED_RUNTIME: YES
@@ -193,8 +193,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.Widgets
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         TARGETED_DEVICE_FAMILY: 1
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
@@ -242,8 +242,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.watchkitapp
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
         SWIFT_VERSION: "5.9"
@@ -284,8 +284,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.Skua.watchkitapp.Widgets
-        MARKETING_VERSION: 0.32.0
-        CURRENT_PROJECT_VERSION: 9
+        MARKETING_VERSION: 0.33.0
+        CURRENT_PROJECT_VERSION: 10
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
         SWIFT_VERSION: "5.9"
