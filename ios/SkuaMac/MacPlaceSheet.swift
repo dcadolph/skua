@@ -116,10 +116,7 @@ struct MacPlaceSheet: View {
             return
         }
         searching = true
-        try? await Task.sleep(for: .milliseconds(250))
-        guard !Task.isCancelled else { return }
-        let found = await geoSearch(trimmed)
-        guard !Task.isCancelled else { return }
+        guard let found = await freshPlaces(trimmed) else { return }
         results = found
         selection = found.first?.id
         searching = false

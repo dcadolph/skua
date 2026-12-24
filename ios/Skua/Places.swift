@@ -47,6 +47,22 @@ func geoSearch(_ query: String) async -> [GeoResult] {
     return resp.results ?? []
 }
 
+// freshPlaces waits for typing to pause, then looks the name up. It returns nil
+// when a newer query canceled this one, so a late reply never replaces the
+// newer results.
+func freshPlaces(
+    _ query: String,
+    pause: Duration = .milliseconds(250),
+    search: (String) async -> [GeoResult] = geoSearch
+) async -> [GeoResult]? {
+    let trimmed = query.trimmingCharacters(in: .whitespaces)
+    guard trimmed.count >= 2 else { return [] }
+    try? await Task.sleep(for: pause)
+    guard !Task.isCancelled else { return nil }
+    let found = await search(trimmed)
+    return Task.isCancelled ? nil : found
+}
+
 // PlacesStore persists the saved location list.
 @MainActor
 final class PlacesStore: ObservableObject {
@@ -167,14 +183,9 @@ struct LocationSheet: View {
             }
             .pageList()
             .searchable(text: $query, prompt: "Search a place")
-            .onChange(of: query) { q in
-                Task {
-                    guard q.count >= 2 else {
-                        results = []
-                        return
-                    }
-                    results = await geoSearch(q)
-                }
+            .task(id: query) {
+                guard let found = await freshPlaces(query) else { return }
+                results = found
             }
             .navigationTitle("Locations")
             .inlineTitle()
