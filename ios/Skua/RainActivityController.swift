@@ -13,6 +13,12 @@ enum RainActivityController {
         UserDefaults.standard.object(forKey: RainActivity.enabledKey) as? Bool ?? true
     }
 
+    // permitted reports whether the system allows Skua's Live Activities. A
+    // debug capture reads as allowed, so its pictures show the switch as set.
+    static var permitted: Bool {
+        CaptureRun.isOn || ActivityAuthorizationInfo().areActivitiesEnabled
+    }
+
     // running is the live activity, if one is up.
     private static var running: Activity<RainActivityAttributes>? {
         Activity<RainActivityAttributes>.activities.first { $0.activityState == .active || $0.activityState == .stale }

@@ -133,6 +133,42 @@ enum AlertSwitch {
     }
 }
 
+// CountdownSwitch decides what the Rain countdown switch in Settings shows. The
+// countdown follows only the phone's own location.
+struct CountdownSwitch: Equatable {
+    // Block is what keeps the countdown from running.
+    enum Block: Equatable {
+        // location means Skua may not read the phone's location.
+        case location
+        // activities means Live Activities are off for Skua.
+        case activities
+
+        // text is the line under the switch.
+        var text: String {
+            switch self {
+            case .location: "The rain countdown needs your location."
+            case .activities: "Live Activities are off for Skua in your device's settings."
+            }
+        }
+    }
+
+    // stored is Skua's own setting.
+    let stored: Bool
+    // location is the system's answer for location.
+    let location: Permission
+    // activities reports whether the system allows Skua's Live Activities.
+    let activities: Bool
+
+    // block is what to say is in the way, the location first, nil for nothing.
+    var block: Block? {
+        if location != .allowed { return .location }
+        return activities ? nil : .activities
+    }
+
+    // shown reports whether the switch reads On.
+    var shown: Bool { stored && block == nil }
+}
+
 // AlertsAccess is the system's answer for notifications, kept for the views.
 @MainActor
 final class AlertsAccess: ObservableObject {

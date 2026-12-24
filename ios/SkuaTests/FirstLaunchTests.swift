@@ -154,6 +154,25 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertEqual(source.locates, 2)
     }
 
+    // testCountdownSwitch checks the Rain countdown reads On only when nothing
+    // blocks it, names the location first, and keeps the stored setting.
+    func testCountdownSwitch() {
+        let cases: [(stored: Bool, location: Permission, activities: Bool, shown: Bool, block: CountdownSwitch.Block?)] = [
+            (true, .allowed, true, true, nil),
+            (false, .allowed, true, false, nil),
+            (true, .refused, true, false, .location),
+            (true, .notAsked, true, false, .location),
+            (true, .allowed, false, false, .activities),
+            (true, .refused, false, false, .location),
+        ]
+        for c in cases {
+            let s = CountdownSwitch(stored: c.stored, location: c.location, activities: c.activities)
+            XCTAssertEqual(s.shown, c.shown, "\(c)")
+            XCTAssertEqual(s.block, c.block, "\(c)")
+            XCTAssertEqual(s.stored, c.stored, "\(c)")
+        }
+    }
+
     // testSwitches checks a switch shows On only when the setting and the
     // system agree.
     func testSwitches() {

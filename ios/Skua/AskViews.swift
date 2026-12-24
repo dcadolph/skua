@@ -40,6 +40,9 @@ enum SystemSettings {
     case location
     case alerts
     case calendar
+    #if os(iOS)
+    case activities
+    #endif
 
     // open shows the settings page.
     func open() {

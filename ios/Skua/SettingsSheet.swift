@@ -33,6 +33,11 @@ struct SettingsSheet: View {
     @State private var rainAlerts = UserDefaults.standard.object(forKey: RainAlert.enabledKey) as? Bool ?? true
     // rainActivity mirrors the rain countdown Live Activity setting.
     @State private var rainActivity = UserDefaults.standard.object(forKey: RainActivity.enabledKey) as? Bool ?? true
+    #if os(iOS)
+    // activitiesOn is whether the system allows Skua's Live Activities.
+    @State private var activitiesOn = RainActivityController.permitted
+    @Environment(\.scenePhase) private var scenePhase
+    #endif
     @State private var haptics = UserDefaults.standard.object(forKey: "skua.haptics") as? Bool ?? true
     @State private var smartStorm = UserDefaults.standard.bool(forKey: "skua.smartstorm")
     #if os(iOS)
@@ -70,6 +75,9 @@ struct SettingsSheet: View {
             .navigationTitle("Settings")
             .inlineTitle()
             #if os(iOS)
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { activitiesOn = RainActivityController.permitted }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") { dismiss() }
@@ -166,18 +174,7 @@ struct SettingsSheet: View {
             }
             calendarRow
             #if os(iOS)
-            Toggle(isOn: $rainActivity) {
-                HStack(spacing: 10) {
-                    chip("timer", Theme.rain)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Rain countdown")
-                        Text("On the Lock Screen while rain starts or stops within the hour.")
-                            .font(.caption)
-                            .foregroundStyle(Theme.pageMuted)
-                    }
-                }
-            }
-            .tint(Theme.accent)
+            countdownRow
             #endif
             Toggle(isOn: $haptics) {
                 HStack(spacing: 10) {
@@ -325,6 +322,31 @@ struct SettingsSheet: View {
             }
         }
     }
+
+    #if os(iOS)
+    // countdownRow is the rain countdown as it stands: On only when the setting
+    // is on and nothing blocks it. Only a tap writes the setting.
+    @ViewBuilder
+    private var countdownRow: some View {
+        let state = CountdownSwitch(stored: rainActivity, location: location.permission, activities: activitiesOn)
+        Toggle(isOn: Binding { state.shown } set: { rainActivity = $0 }) {
+            HStack(spacing: 10) {
+                chip("timer", Theme.rain)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Rain countdown")
+                    Text(state.block?.text ?? "On the Lock Screen while rain starts or stops within the hour.")
+                        .font(.caption)
+                        .foregroundStyle(Theme.pageMuted)
+                }
+            }
+        }
+        .tint(Theme.accent)
+        .disabled(state.block != nil)
+        if state.block == .activities {
+            settingsButton(.activities)
+        }
+    }
+    #endif
 
     // calendarRow says whether Skua reads the calendar, with the way to change
     // it.
