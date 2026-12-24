@@ -11,6 +11,7 @@ final class WalkTests: XCTestCase {
     // The titles of the cards, as the design words them.
     private static let placeTitle = "Where should Skua look?"
     private static let offTitle = "Location is off for Skua"
+    private static let lostTitle = "Skua can't find you yet"
     private static let alertsTitle = "Want a heads-up?"
     private static let calendarTitle = "Put your own day in here"
 
@@ -52,6 +53,7 @@ final class WalkTests: XCTestCase {
         shoot("yes-5-alerts-largest")
         launch()
         see(Self.alertsTitle, within: 90)
+        reach("Turn on alerts")
         tap("Turn on alerts")
         answer("Allow")
         gone(Self.alertsTitle)
@@ -82,14 +84,7 @@ final class WalkTests: XCTestCase {
         answer("Don’t Allow")
         see(Self.offTitle)
         shoot("no-1-off")
-        tap("Choose a place")
-        let field = app.searchFields.firstMatch
-        XCTAssertTrue(field.waitForExistence(timeout: 10))
-        field.tap()
-        field.typeText("Eugene")
-        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Eugene'")).firstMatch
-        XCTAssertTrue(found.waitForExistence(timeout: 30), "no search result")
-        found.tap()
+        chooseEugene()
         gone(Self.offTitle)
         reach("Connect calendar", within: 90)
         dontSee(Self.alertsTitle)
@@ -124,6 +119,48 @@ final class WalkTests: XCTestCase {
         see("Notifications are off for Skua in your device's settings.")
         XCTAssertEqual(switchValue("Severe weather alerts"), "0")
         shoot("no-5-settings-refused")
+    }
+
+    // testLost allows location on a phone with no position, chooses a place, and
+    // checks a tap on My location says it failed, each time, and moves nothing.
+    func testLost() {
+        launch()
+        tap("Use my location")
+        answer("Allow While Using App")
+        see(Self.lostTitle, within: 40)
+        shoot("lost-1-card")
+        chooseEugene()
+        gone(Self.lostTitle)
+        let alert = app.alerts[Self.lostTitle]
+        XCTAssertFalse(alert.waitForExistence(timeout: 17), "picking a place left an alert")
+        tap("My location")
+        shoot("lost-2-looking")
+        for step in ["lost-3-alert", "lost-4-again"] {
+            XCTAssertTrue(alert.waitForExistence(timeout: 30), "My location did nothing: \(step)")
+            XCTAssertTrue(alert.staticTexts["Still showing Eugene."].exists)
+            shoot(step)
+            if step == "lost-3-alert" {
+                alert.buttons["Try again"].tap()
+                XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
+            }
+        }
+        alert.buttons["OK"].tap()
+        XCTAssertFalse(alert.waitForExistence(timeout: 17), "OK did not end the search")
+        shoot("lost-5-ok")
+        launch()
+        XCTAssertFalse(alert.waitForExistence(timeout: 20), "a launch raised the alert")
+    }
+
+    // chooseEugene picks Eugene in the place search from the place card.
+    private func chooseEugene() {
+        tap("Choose a place")
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Eugene")
+        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Eugene'")).firstMatch
+        XCTAssertTrue(found.waitForExistence(timeout: 30), "no search result")
+        found.tap()
     }
 
     // launch starts the app fresh with more arguments.

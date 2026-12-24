@@ -15,7 +15,7 @@ import SwiftUI
 // that width, -SkuaShotHeight tall, and -SkuaShotFixture with a name to
 // replay one saved day (see ShotFixture). -SkuaShotEvent renders the first
 // calendar event's sheet alone at each width in its comma list,
-// -SkuaShotAsk renders the place cards of a first launch alone,
+// -SkuaShotAsk renders the cards of a first launch alone,
 // -SkuaShotScrub shows the hour at that index of the forecast as the
 // dashboard does under the pointer, and -SkuaShotScale sets the pixels per
 // point of every render, the window's own by default.
@@ -211,7 +211,7 @@ enum SnapshotMode {
         let c = MacController.shared
         let place = shotPlace
         // -SkuaShotAsk renders the dashboard with each place card in turn, before
-        // any forecast is loaded.
+        // any forecast is loaded, then with the alerts card and the calendar row.
         if ProcessInfo.processInfo.arguments.contains("-SkuaShotAsk") {
             Task {
                 for (card, name) in [(PlaceCard.ask, "ask"), (.off, "off"), (.lost, "lost")] {
@@ -219,6 +219,21 @@ enum SnapshotMode {
                         MacForecastView().environment(\.asks, AskBoard(ask: .place(card)))
                             .preferredColorScheme(Theme.pageScheme),
                         width: 1060, height: 700, name: "place-\(name)")
+                }
+                await render(
+                    VStack(spacing: 2) {
+                        PlaceRow(name: "My Location", mine: true, glance: nil, seeking: true, active: false)
+                        PlaceRow(name: "My Location", mine: true, glance: nil, waits: false, active: false)
+                    }
+                    .background(Theme.surface),
+                    width: 280, height: 120, name: "row-looking")
+                c.store.use(place.coord, name: place.name)
+                await c.load()
+                for (ask, name) in [(Ask.alerts, "alerts"), (.calendar, "calendar")] {
+                    await render(
+                        MacForecastView().environment(\.asks, AskBoard(ask: ask))
+                            .preferredColorScheme(Theme.pageScheme),
+                        width: 1100, height: 2200, name: "ask-\(name)")
                 }
                 exit(0)
             }

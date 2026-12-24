@@ -48,6 +48,9 @@ final class MacController: ObservableObject {
     private let refreshInterval: Duration = .seconds(10 * 60)
     private var subscriptions = Set<AnyCancellable>()
     private var started = false
+    // openMain opens the main window. A menu command sets it, since only a
+    // scene can open one.
+    var openMain: (() -> Void)?
 
     // init hands the weather store the events and plans to read event notes
     // for: the calendar's, or the fixed samples in a debug snapshot run.
@@ -109,6 +112,12 @@ final class MacController: ObservableObject {
             .store(in: &subscriptions)
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in Task { await self?.refreshIfStale() } }
+            .store(in: &subscriptions)
+        // The main window raises both alerts, so a menu command that meets one
+        // opens it.
+        location.$offShown.merge(with: location.$lostShown)
+            .filter { $0 }
+            .sink { [weak self] _ in self?.openMain?() }
             .store(in: &subscriptions)
         calendar.refresh()
         location.start(hasPlace: store.coordinate != nil)
@@ -188,9 +197,9 @@ final class MacController: ObservableObject {
     }
 
     // showMyLocation asks for a fresh fix, which loads when it arrives. With
-    // location off, the main window says so.
+    // location off or no fix found, the main window says so.
     func showMyLocation() {
-        location.request()
+        location.request(hasPlace: store.coordinate != nil)
     }
 
     // refreshIfStale reloads whatever has aged past its limit: the forecast

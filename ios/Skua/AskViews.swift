@@ -61,7 +61,8 @@ enum SystemSettings {
 }
 
 // AskHost works out the one ask to show and hands it to the pages inside it.
-// It also raises the alert that says location is off.
+// It also raises the alerts that say location is off, or that a tapped search
+// for the device found nothing.
 struct AskHost: ViewModifier {
     @ObservedObject var store: WeatherStore
     @ObservedObject var location: LocationProvider
@@ -81,6 +82,17 @@ struct AskHost: ViewModifier {
             } message: {
                 Text(PlaceCard.off.text)
             }
+            .alert(PlaceCard.lost.title, isPresented: $location.lostShown) {
+                Button(AskAction.tryAgain.label) { locate() }
+                Button("OK", role: .cancel) { location.placeChosen() }
+            } message: {
+                Text("Still showing \(store.placeName).")
+            }
+    }
+
+    // locate looks for the device because the person asked.
+    private func locate() {
+        location.request(hasPlace: store.coordinate != nil)
     }
 
     // ask is the ask for the state on screen, always none in a debug capture.
@@ -96,7 +108,7 @@ struct AskHost: ViewModifier {
     private func act(_ action: AskAction) {
         Haptics.tick()
         switch action {
-        case .useLocation, .tryAgain: location.request()
+        case .useLocation, .tryAgain: locate()
         case .choosePlace: choosePlace()
         case .openLocationSettings: SystemSettings.location.open()
         case .allowAlerts:

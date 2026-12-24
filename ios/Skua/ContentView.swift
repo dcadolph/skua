@@ -118,7 +118,7 @@ struct ContentView: View {
         .sheet(isPresented: $showPlaces) {
             if hereWanted {
                 hereWanted = false
-                location.request()
+                location.request(hasPlace: store.coordinate != nil)
             }
         } content: {
             LocationSheet(places: places) { coord, name in
@@ -414,8 +414,10 @@ struct ContentView: View {
     private var locationsBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 6) {
-                placeChip("My location", icon: "location.fill", active: store.isDeviceFix) {
-                    location.request()
+                placeChip(
+                    "My location", icon: "location.fill", seeking: location.isSeeking, active: store.isDeviceFix
+                ) {
+                    location.request(hasPlace: store.coordinate != nil)
                 }
                 ForEach(places.places) { p in
                     placeChip(p.name, active: store.isShowing(p)) {
@@ -444,17 +446,30 @@ struct ContentView: View {
         }
     }
 
-    // placeChip is one location in the bar.
+    // placeChip is one location in the bar. While Skua is seeking the phone, a
+    // spinner stands in for the icon.
     private func placeChip(
-        _ name: String, icon: String? = nil, active: Bool, action: @escaping () -> Void
+        _ name: String, icon: String? = nil, seeking: Bool = false, active: Bool, action: @escaping () -> Void
     ) -> some View {
         Button {
             action()
             Haptics.tick()
         } label: {
             HStack(spacing: 4) {
-                if let icon { Image(systemName: icon) }
+                if let icon {
+                    Image(systemName: icon)
+                        .opacity(seeking ? 0 : 1)
+                        .overlay {
+                            if seeking {
+                                ProgressView()
+                                    .controlSize(.mini)
+                                    .tint(active ? Color.black : Theme.muted)
+                            }
+                        }
+                        .accessibilityHidden(seeking)
+                }
                 Text(name)
+                    .accessibilityLabel(seeking ? "\(name), looking" : name)
             }
                 .font(.system(size: 12, weight: .semibold))
                 .padding(.horizontal, 12)

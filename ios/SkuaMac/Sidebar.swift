@@ -34,7 +34,7 @@ struct PlacesPane: View {
                     .padding(.bottom, 4)
                 PlaceRow(
                     name: "My Location", mine: true, glance: hereGlance,
-                    waits: location.permission == .allowed && location.finding != .lost,
+                    waits: location.permission == .allowed && location.finding != .lost, seeking: location.isSeeking,
                     active: store.isDeviceFix)
                     .onTapGesture { selection = .here }
                 ForEach(places.places) { p in
@@ -121,6 +121,9 @@ struct PlaceRow: View {
     // waits reports whether missing weather is on its way, so a row with none
     // coming shows no spinner.
     var waits = true
+    // seeking reports a tapped search for the Mac under way, when a spinner
+    // stands in for the location symbol.
+    var seeking = false
     // active reports whether the place is the one on screen.
     let active: Bool
 
@@ -134,10 +137,16 @@ struct PlaceRow: View {
                         .font(.system(size: 14, weight: .semibold))
                         .foregroundStyle(Theme.pageText)
                         .lineLimit(1)
+                        .accessibilityLabel(seeking ? "\(name), looking" : name)
                     if mine {
                         Image(systemName: "location.fill")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(Theme.pageMuted)
+                            .opacity(seeking ? 0 : 1)
+                            .overlay {
+                                if seeking { ProgressView().controlSize(.mini) }
+                            }
+                            .accessibilityHidden(seeking)
                     }
                 }
                 Text(subtitle)
@@ -159,7 +168,7 @@ struct PlaceRow: View {
                             .monospacedDigit()
                     }
                 }
-            } else if waits {
+            } else if waits, !seeking {
                 ProgressView()
                     .controlSize(.small)
             }

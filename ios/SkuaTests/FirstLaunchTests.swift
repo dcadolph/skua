@@ -84,7 +84,7 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertEqual(source.locates, 0)
         p.requestQuietly()
         XCTAssertEqual(source.asks, 0)
-        p.request()
+        p.request(hasPlace: false)
         XCTAssertEqual(source.asks, 1)
         XCTAssertEqual(source.locates, 0)
         source.answer(.allowed)
@@ -100,13 +100,13 @@ final class FirstLaunchTests: XCTestCase {
         let source = FakePosition(.notAsked)
         let p = LocationProvider(source: source)
         p.start(hasPlace: false)
-        p.request()
+        p.request(hasPlace: false)
         source.answer(.refused)
         XCTAssertEqual(p.permission, .refused)
         XCTAssertFalse(p.offShown)
         p.requestQuietly()
         XCTAssertFalse(p.offShown)
-        p.request()
+        p.request(hasPlace: false)
         XCTAssertTrue(p.offShown)
         XCTAssertEqual(source.asks, 1)
         // Location turned on later in Settings, with still no place.
@@ -149,9 +149,119 @@ final class FirstLaunchTests: XCTestCase {
         p.start(hasPlace: false)
         source.onPosition?(nil)
         XCTAssertEqual(p.finding, .lost)
-        p.request()
+        p.request(hasPlace: false)
         XCTAssertEqual(p.finding, .looking)
         XCTAssertEqual(source.locates, 2)
+    }
+
+    // tapped is a search the person tapped for with a place on screen.
+    private func tapped(_ source: FakePosition, patience: Duration = .seconds(15)) -> LocationProvider {
+        let p = LocationProvider(source: source, patience: patience, beat: .milliseconds(20))
+        p.request(hasPlace: true)
+        return p
+    }
+
+    // lost waits for a search to end with nothing.
+    private func lost(_ p: LocationProvider) async {
+        for _ in 0..<200 where p.finding != .lost { try? await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(p.finding, .lost)
+    }
+
+    // testTappedNoPosition checks a tapped search that runs out of time says so
+    // and moves nothing, and trying again can say so again.
+    func testTappedNoPosition() async {
+        let p = tapped(FakePosition(.allowed), patience: .milliseconds(50))
+        XCTAssertTrue(p.isSeeking)
+        XCTAssertFalse(p.lostShown)
+        await lost(p)
+        XCTAssertTrue(p.lostShown)
+        XCTAssertFalse(p.isSeeking)
+        XCTAssertNil(p.fix)
+        p.lostShown = false
+        p.request(hasPlace: true)
+        XCTAssertTrue(p.isSeeking)
+        await lost(p)
+        XCTAssertTrue(p.lostShown)
+    }
+
+    // testTappedFailure checks a tapped search whose request fails says so
+    // without waiting out the time.
+    func testTappedFailure() async {
+        let source = FakePosition(.allowed)
+        let p = tapped(source)
+        source.onPosition?(nil)
+        await lost(p)
+        XCTAssertTrue(p.lostShown)
+        XCTAssertNil(p.fix)
+    }
+
+    // testTappedFirstAsk checks a tap that first raises the system's question
+    // still says so when the search after a yes finds nothing.
+    func testTappedFirstAsk() async {
+        let source = FakePosition(.notAsked)
+        let p = tapped(source)
+        XCTAssertFalse(p.isSeeking)
+        source.answer(.allowed)
+        XCTAssertTrue(p.isSeeking)
+        source.onPosition?(nil)
+        await lost(p)
+        XCTAssertTrue(p.lostShown)
+    }
+
+    // testUntappedQuiet checks a search from launch or a widget link fails
+    // quietly with a place on screen, and a tap with no place leaves it to the
+    // card.
+    func testUntappedQuiet() async {
+        let searches: [(String, (LocationProvider) -> Void)] = [
+            ("launch", { $0.start(hasPlace: true) }),
+            ("widget link", { $0.requestQuietly() }),
+            ("tap with no place", { $0.request(hasPlace: false) }),
+        ]
+        for (name, search) in searches {
+            let source = FakePosition(.allowed)
+            let failed = LocationProvider(source: source)
+            search(failed)
+            XCTAssertFalse(failed.isSeeking, name)
+            source.onPosition?(nil)
+            XCTAssertEqual(failed.finding, .lost, name)
+            XCTAssertFalse(failed.lostShown, name)
+            let late = LocationProvider(source: FakePosition(.allowed), patience: .milliseconds(50))
+            search(late)
+            await lost(late)
+            XCTAssertFalse(late.lostShown, name)
+        }
+    }
+
+    // testLateAgainstAlert checks a position that comes while the alert is up
+    // wins and closes it, and one that comes after OK changes nothing.
+    func testLateAgainstAlert() async {
+        for ok in [false, true] {
+            let source = FakePosition(.allowed)
+            let p = tapped(source)
+            source.onPosition?(nil)
+            await lost(p)
+            XCTAssertTrue(p.lostShown)
+            if ok { p.placeChosen() }
+            source.onPosition?(here)
+            XCTAssertFalse(p.lostShown)
+            XCTAssertEqual(p.fix?.latitude, ok ? nil : here.latitude)
+            XCTAssertEqual(p.finding, .idle)
+        }
+    }
+
+    // testPickedDuringSearch checks picking a place cancels a tapped search, so
+    // no alert follows and a late position is ignored.
+    func testPickedDuringSearch() async {
+        let source = FakePosition(.allowed)
+        let p = tapped(source, patience: .milliseconds(50))
+        p.placeChosen()
+        XCTAssertFalse(p.isSeeking)
+        source.onPosition?(nil)
+        try? await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(p.lostShown)
+        XCTAssertEqual(p.finding, .idle)
+        source.onPosition?(here)
+        XCTAssertNil(p.fix)
     }
 
     // testCountdownSwitch checks the Rain countdown reads On only when nothing

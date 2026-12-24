@@ -74,11 +74,22 @@ final class LocationProvider: ObservableObject {
     @Published private(set) var finding = Finding.idle
     // offShown raises the alert that says location is off.
     @Published var offShown = false
+    // lostShown raises the alert that says a tapped search found nothing while
+    // the old place stays on screen.
+    @Published var lostShown = false
 
     // source is where positions come from.
     private let source: PositionSource
     // patience is how long to look before saying Skua cannot find the person.
     private let patience: Duration
+    // beat is the shortest a tapped search looks, so an alert raised by a
+    // failed retry never meets the one still closing.
+    private let beat: Duration
+    // tells reports whether a search that finds nothing raises the alert: only
+    // one the person tapped for, with a place on screen.
+    private var tells = false
+    // began is when the search under way started.
+    private var began = ContinuousClock.now
     // wanted reports whether a position that arrives should be shown. Choosing
     // a place clears it, so a late position never moves the person off it.
     private var wanted = false
@@ -87,10 +98,11 @@ final class LocationProvider: ObservableObject {
 
     // init reads the answer the system already has and asks nothing. A debug
     // capture reads as allowed and never looks.
-    init(source: PositionSource? = nil, patience: Duration = .seconds(15)) {
+    init(source: PositionSource? = nil, patience: Duration = .seconds(15), beat: Duration = .seconds(1)) {
         let source = source ?? DevicePosition()
         self.source = source
         self.patience = patience
+        self.beat = beat
         permission = CaptureRun.isOn ? .allowed : source.permission
         guard !CaptureRun.isOn else { return }
         source.onPermission = { [weak self] in self?.answered() }
@@ -99,6 +111,10 @@ final class LocationProvider: ObservableObject {
 
     // isLooking reports a search under way.
     var isLooking: Bool { permission == .allowed && finding == .looking }
+
+    // isSeeking reports a tapped search under way with a place on screen, when
+    // the location symbol turns into a spinner.
+    var isSeeking: Bool { isLooking && tells }
 
     // start begins a launch: it finds the device when that is already allowed,
     // and otherwise only remembers whether a position would be welcome, which
@@ -109,14 +125,17 @@ final class LocationProvider: ObservableObject {
     }
 
     // request is the person asking for their own location. It raises the
-    // system's question the first time, and says so when location is off.
-    func request() {
+    // system's question the first time, and says so when location is off. With
+    // a place on screen, it also says so when no position comes.
+    func request(hasPlace: Bool) {
         switch permission {
         case .notAsked:
             wanted = true
+            tells = hasPlace
             source.ask()
         case .allowed:
             wanted = true
+            tells = hasPlace
             locate()
         case .refused:
             offShown = true
@@ -131,11 +150,27 @@ final class LocationProvider: ObservableObject {
         locate()
     }
 
-    // placeChosen ends the search, since the person picked a place instead.
+    // placeChosen ends the search, since the person picked a place instead or
+    // settled for the one on screen.
     func placeChosen() {
         wanted = false
+        settle()
+    }
+
+    // settle puts the search away with nothing left to say about it.
+    private func settle() {
         waiting?.cancel()
+        tells = false
+        lostShown = false
         finding = .idle
+    }
+
+    // lose ends a search that found nothing, out loud when the person tapped
+    // for it.
+    private func lose() {
+        finding = .lost
+        if tells { lostShown = true }
+        tells = false
     }
 
     // answered takes the system's new answer, and looks at once when a
@@ -147,8 +182,7 @@ final class LocationProvider: ObservableObject {
         if now == .allowed {
             if wanted { locate() }
         } else {
-            waiting?.cancel()
-            finding = .idle
+            settle()
         }
     }
 
@@ -156,14 +190,20 @@ final class LocationProvider: ObservableObject {
     // once, since a fresh one on a Mac can take minutes.
     private func locate() {
         finding = .looking
-        waiting?.cancel()
-        waiting = Task { [weak self, patience] in
-            try? await Task.sleep(for: patience)
-            guard !Task.isCancelled else { return }
-            self?.finding = .lost
-        }
+        began = .now
+        lose(at: began + patience)
         if let known = source.recent { arrived(known) }
         source.locate()
+    }
+
+    // lose at ends the search at a moment, unless something ends it first.
+    private func lose(at moment: ContinuousClock.Instant) {
+        waiting?.cancel()
+        waiting = Task { [weak self] in
+            try? await Task.sleep(until: moment, clock: .continuous)
+            guard !Task.isCancelled else { return }
+            self?.lose()
+        }
     }
 
     // arrived publishes a wanted position, however late. A nil ends a search
@@ -171,14 +211,16 @@ final class LocationProvider: ObservableObject {
     private func arrived(_ at: CLLocationCoordinate2D?) {
         guard wanted else { return }
         guard let at else {
-            if finding == .looking {
+            guard finding == .looking else { return }
+            if tells {
+                lose(at: began + beat)
+            } else {
                 waiting?.cancel()
-                finding = .lost
+                lose()
             }
             return
         }
-        waiting?.cancel()
-        finding = .idle
+        settle()
         fix = at
     }
 }

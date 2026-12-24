@@ -116,6 +116,14 @@ struct SkuaCommands: Commands {
     @ObservedObject private var places = MacController.shared.places
     @Environment(\.openWindow) private var openWindow
 
+    // controller is the shared one, told how to open the main window for an
+    // alert these commands may lead to.
+    private var controller: MacController {
+        let shared = MacController.shared
+        shared.openMain = { openWindow(id: MacScene.main) }
+        return shared
+    }
+
     var body: some Commands {
         CommandGroup(replacing: .newItem) {
             Button("Add Place…") {
@@ -137,9 +145,7 @@ struct SkuaCommands: Commands {
             }
             Divider()
             Button("My Location") {
-                // The window raises the alert that says location is off.
-                if MacController.shared.location.permission == .refused { openWindow(id: MacScene.main) }
-                MacController.shared.showMyLocation()
+                controller.showMyLocation()
             }
             .keyboardShortcut("0")
             ForEach(Array(places.places.prefix(9).enumerated()), id: \.element.id) { i, p in
@@ -149,11 +155,11 @@ struct SkuaCommands: Commands {
                 .keyboardShortcut(KeyEquivalent(Character("\(i + 1)")))
             }
             Button("Previous Place") {
-                MacController.shared.step(by: -1)
+                controller.step(by: -1)
             }
             .keyboardShortcut("[")
             Button("Next Place") {
-                MacController.shared.step(by: 1)
+                controller.step(by: 1)
             }
             .keyboardShortcut("]")
             Divider()
