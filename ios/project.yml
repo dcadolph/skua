@@ -108,7 +108,9 @@ targets:
     type: app-extension
     platform: macOS
     sources:
-      - SkuaWidgets
+      - path: SkuaWidgets
+        excludes:
+          - Info.plist
       - Skua/Models.swift
       - Skua/SkuaClient.swift
       - Skua/WeatherKitProvider.swift
