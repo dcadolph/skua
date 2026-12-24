@@ -23,8 +23,8 @@ Each release ships the Mac app, the iPhone and watch build, and the site togethe
 `SkuaCore.xcframework` holds static libraries, so the Go code is linked into the Skua program itself
 and its symbols are in `Skua.app.dSYM`. There is no separate symbol file for SkuaCore, and none is
 needed. The app and widget targets link the framework with `embed: false`. Embedding it would ship an
-empty shell that nothing loads, and that shell is what the upload warns has no symbols.
+empty shell that nothing loads and that has no symbol file.
 
-To check an archive, `find <archive> -iname '*SkuaCore*'` prints nothing, and
+To check an archive, `find <archive>/Products -iname '*SkuaCore*'` prints nothing, and
 `nm <archive>/dSYMs/Skua.app.dSYM/Contents/Resources/DWARF/Skua | grep -c ' [tT] _\{0,1\}runtime\.'`
 prints a count well above zero.
