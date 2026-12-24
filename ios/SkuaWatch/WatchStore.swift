@@ -19,12 +19,17 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var place = ""
     // failed reports whether the last fetch failed.
     @Published private(set) var failed = false
+    // placeless reports that there is nowhere to look: nothing from the phone,
+    // no saved place, and no location.
+    @Published private(set) var placeless = false
     // refreshed reports whether the first refresh since launch has finished.
     @Published private(set) var refreshed = false
     // manager finds the watch's location.
     private let manager = CLLocationManager()
     // located resumes the pending location request.
     private var located: CheckedContinuation<CLLocation?, Never>?
+    // answered resumes whoever waits for the person's answer about location.
+    private var answered: CheckedContinuation<Void, Never>?
     // log records fetch failures for device debugging.
     private static let log = Logger(subsystem: "com.dcadolph.Skua", category: "watch")
     // busy guards against overlapping refreshes.
@@ -63,9 +68,9 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             WidgetCenter.shared.reloadAllTimelines()
             // -SkuaWatchAlert runs the real rain alert on the recording.
             if UserDefaults.standard.bool(forKey: "SkuaWatchAlert") {
-                requestAlerts()
+                await requestAlerts()
                 RainAlert.forgetForCapture()
-                WatchLink.alert(fixture)
+                await WatchLink.alert(fixture)
             }
             return
         }
@@ -77,11 +82,17 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             return
         }
         let cached = WatchCache.load()
-        let fixed = Self.fixedPlace()
-        let loc = fixed == nil ? await location() : nil
-        let last = SharedStore.lastLocation()
-        let lat = fixed?.lat ?? loc?.coordinate.latitude ?? cached?.lat ?? last.lat
-        let lon = fixed?.lon ?? loc?.coordinate.longitude ?? cached?.lon ?? last.lon
+        let chosen = Self.fixedPlace()
+        let loc = chosen == nil ? await location() : nil
+        // With no location of its own yet, the watch follows the phone.
+        let fixed = chosen ?? (loc == nil && cached == nil ? WatchPrefs.context?.shown : nil)
+        guard let lat = fixed?.lat ?? loc?.coordinate.latitude ?? cached?.lat,
+              let lon = fixed?.lon ?? loc?.coordinate.longitude ?? cached?.lon else {
+            placeless = true
+            return
+        }
+        placeless = false
+        WatchCache.hasPlace = true
         do {
             let near = cached.map { abs($0.lat - lat) < 0.05 && abs($0.lon - lon) < 0.05 } ?? false
             let fc = AirReads.carry(
@@ -98,7 +109,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             failed = false
             WidgetCenter.shared.reloadAllTimelines()
             WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
-            WatchLink.alert(stored)
+            await WatchLink.alert(stored)
             schedule(after: fc)
         } catch {
             Self.log.error("watch forecast failed: \(String(describing: error), privacy: .public)")
@@ -123,6 +134,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         PlaceClock.zone = TimeZone(identifier: stored.zone) ?? .current
         forecast = stored.forecast
         place = stored.place
+        placeless = false
     }
 
     // schedule asks watchOS for the next background refresh: in about 15
@@ -187,8 +199,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     }
 
     // requestAlerts asks once for permission to post rain alerts.
-    func requestAlerts() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
+    func requestAlerts() async {
+        _ = await Permission.askAlerts()
     }
 
     // naming returns the place's name and time zone: the cached ones when the
@@ -216,14 +228,30 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         return inferred
     }
 
-    // location asks for one location fix, nil when it is denied or fails.
+    // location asks for one location fix, nil when it is denied or fails. The
+    // first time it waits for the person's answer, which it only asks for with
+    // the app in front.
     private func location() async -> CLLocation? {
-        if manager.authorizationStatus == .notDetermined {
-            manager.requestWhenInUseAuthorization()
+        if Permission(manager.authorizationStatus) == .notAsked {
+            guard WKApplication.shared().applicationState != .background else { return nil }
+            await withCheckedContinuation { c in
+                answered = c
+                manager.requestWhenInUseAuthorization()
+            }
         }
+        guard Permission(manager.authorizationStatus) == .allowed else { return nil }
         return await withCheckedContinuation { c in
             located = c
             manager.requestLocation()
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let status = manager.authorizationStatus
+        Task { @MainActor in
+            guard Permission(status) != .notAsked else { return }
+            answered?.resume()
+            answered = nil
         }
     }
 

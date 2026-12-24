@@ -11,6 +11,16 @@ enum WatchCache {
     // fixture instead of fetching, set while the app runs with -SkuaWatchFixture.
     static let fixtureKey = "skua.watch.fixture"
 
+    // placedKey records that the watch app has found a place to look.
+    private static let placedKey = "skua.watch.placed"
+
+    // hasPlace reports whether the watch app has found a place to look, so the
+    // complications can say what to do when it has not.
+    static var hasPlace: Bool {
+        get { SharedStore.defaults.bool(forKey: placedKey) }
+        set { SharedStore.defaults.set(newValue, forKey: placedKey) }
+    }
+
     // freshFor is how long a cached forecast serves before a refetch.
     static let freshFor: TimeInterval = 15 * 60
 

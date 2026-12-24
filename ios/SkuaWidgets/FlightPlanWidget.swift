@@ -124,7 +124,7 @@ struct ItineraryWidget: View {
 struct FlightPlanProvider: AppIntentTimelineProvider {
     // placeholder is the gallery stand-in before data loads.
     func placeholder(in context: Context) -> SkuaEntry {
-        SkuaEntry(date: Date(), content: .flightPlan, name: "Austin", forecast: nil, lightning: nil)
+        SkuaEntry(date: Date(), content: .flightPlan, name: "My location", forecast: nil, lightning: nil)
     }
 
     // snapshot supplies a single entry for previews and transitions.

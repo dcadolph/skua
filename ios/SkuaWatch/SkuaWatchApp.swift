@@ -12,9 +12,11 @@ struct SkuaWatchApp: App {
         WindowGroup {
             WatchRoot()
                 .environmentObject(store)
-                .task {
-                    if !WatchStore.isFixture { store.requestAlerts() }
-                    await store.refresh()
+                .task { await store.refresh() }
+                // Alerts wait for the first forecast, which comes after the
+                // location question.
+                .onChange(of: store.refreshed && store.forecast != nil, initial: true) { _, shown in
+                    if shown, !WatchStore.isFixture { Task { await store.requestAlerts() } }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active {
@@ -41,6 +43,7 @@ extension SkuaWatchApp {
         for _ in 0..<20 where WatchLink.shared.pending {
             try? await Task.sleep(for: .seconds(1))
         }
+        await WatchLink.alerting?.value
     }
 }
 
@@ -88,6 +91,10 @@ struct WatchRoot: View {
                 .navigationDestination(for: String.self) { _ in SettingsView() }
                 .onAppear { openPending(fc) }
                 .onChange(of: store.refreshed) { _, done in if done { openPending(fc) } }
+            } else if store.placeless {
+                Text("Choose a place on your iPhone, or turn on location for Skua.")
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 8)
             } else if store.failed {
                 VStack(spacing: 8) {
                     Image(systemName: "cloud.slash")

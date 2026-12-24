@@ -42,12 +42,12 @@ struct NowControl: ControlWidget {
 struct NowControlProvider: ControlValueProvider {
     // previewValue is the stand-in the controls gallery shows.
     var previewValue: ControlSnapshot.Label {
-        ControlSnapshot.Label(title: "72° Austin", subtitle: "Clear", symbol: "sun.max.fill")
+        ControlSnapshot.Label(title: "72° Outside", subtitle: "Clear", symbol: "sun.max.fill")
     }
 
     // currentValue is the label for the stored snapshot now.
     func currentValue() async throws -> ControlSnapshot.Label {
-        ControlSnapshot.label(ControlSnapshot.saved(), now: Date())
+        ControlSnapshot.label(ControlSnapshot.saved(), now: Date(), hasPlace: SharedStore.lastLocation() != nil)
     }
 }
 #endif

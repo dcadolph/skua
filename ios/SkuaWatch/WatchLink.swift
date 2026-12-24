@@ -114,6 +114,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
             }
             if let designs = ctx.designs { Self.take(designs) }
             store?.objectWillChange.send()
+            if let store, store.placeless, ctx.shown != nil { Task { await store.refresh() } }
         }
         if let push = WatchSync.unpack(ForecastPush.self, from: dict, key: WatchSync.forecastKey) {
             Self.take(push, store: store)
@@ -142,8 +143,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WidgetCenter.shared.reloadAllTimelines()
         WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
         store?.show(stored)
-        alert(stored)
+        alerting = Task { await alert(stored) }
     }
+
+    // alerting is the alert for a pushed forecast on its way out, which a
+    // background wake waits on.
+    private(set) static var alerting: Task<Void, Never>?
 
     // take replaces the watch's designs with the phone's when they differ,
     // then redraws the design complications and refreshes the list of
@@ -158,10 +163,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     // alert runs the rain alert for a forecast the watch now shows, deferring
     // to the phone by WatchSync's rule, and claims what it schedules.
-    static func alert(_ stored: WatchCache.Stored) {
+    static func alert(_ stored: WatchCache.Stored) async {
+        let allowed = await Permission.alerts() == .allowed
         let here = SyncPlace(name: stored.place, lat: stored.lat, lon: stored.lon, zone: stored.zone, isFix: false)
         let defers = WatchSync.watchDefers(context: WatchPrefs.context, watchPlace: here, now: Date())
-        if let plan = RainAlert.update(stored.forecast, place: stored.place, defers: defers) {
+        if let plan = RainAlert.update(stored.forecast, place: stored.place, allowed: allowed, defers: defers) {
             shared.claim(plan)
         }
     }

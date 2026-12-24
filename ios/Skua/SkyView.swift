@@ -22,6 +22,12 @@ enum SkyScene {
         return isDay ? .clearDay : .clearNight
     }
 
+    // clear is the plain sky for a time of day on the device, for a page with
+    // no forecast to draw.
+    static func clear(at date: Date = Date()) -> SkyScene {
+        (7..<19).contains(Calendar.current.component(.hour, from: date)) ? .clearDay : .clearNight
+    }
+
     // colors is the backdrop gradient, top to bottom: near-black charcoal
     // with only a whisper of the scene's hue.
     var colors: [Color] {

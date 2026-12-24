@@ -15,6 +15,7 @@ import SwiftUI
 // that width, -SkuaShotHeight tall, and -SkuaShotFixture with a name to
 // replay one saved day (see ShotFixture). -SkuaShotEvent renders the first
 // calendar event's sheet alone at each width in its comma list,
+// -SkuaShotAsk renders the place cards of a first launch alone,
 // -SkuaShotScrub shows the hour at that index of the forecast as the
 // dashboard does under the pointer, and -SkuaShotScale sets the pixels per
 // point of every render, the window's own by default.
@@ -147,7 +148,7 @@ enum SnapshotMode {
             // A map snapshot shows whether MapKit serves base tiles at all.
             let opts = MKMapSnapshotter.Options()
             opts.region = MKCoordinateRegion(
-                center: c.store.coordinate, span: MKCoordinateSpan(latitudeDelta: 5.5, longitudeDelta: 5.5))
+                center: place.coord, span: MKCoordinateSpan(latitudeDelta: 5.5, longitudeDelta: 5.5))
             opts.size = CGSize(width: 600, height: 400)
             if let snap = try? await MKMapSnapshotter(options: opts).start(),
                 let tiff = snap.image.tiffRepresentation,
@@ -209,6 +210,20 @@ enum SnapshotMode {
         MacNavigation.shared.columns = .all
         let c = MacController.shared
         let place = shotPlace
+        // -SkuaShotAsk renders the dashboard with each place card in turn, before
+        // any forecast is loaded.
+        if ProcessInfo.processInfo.arguments.contains("-SkuaShotAsk") {
+            Task {
+                for (card, name) in [(PlaceCard.ask, "ask"), (.off, "off"), (.lost, "lost")] {
+                    await render(
+                        MacForecastView().environment(\.asks, AskBoard(ask: .place(card)))
+                            .preferredColorScheme(Theme.pageScheme),
+                        width: 1060, height: 700, name: "place-\(name)")
+                }
+                exit(0)
+            }
+            return
+        }
         c.store.use(place.coord, name: place.name)
         Task {
             await c.load()
@@ -269,7 +284,9 @@ enum SnapshotMode {
             MacNavigation.shared.page = .radar
             await render(MacRootView().preferredColorScheme(Theme.pageScheme), width: 1500, height: 1000, name: "radar", settle: 8)
             await render(
-                SettingsSheet(style: c.style, forecastSource: c.store.forecast?.source) {}
+                SettingsSheet(
+                    style: c.style, forecastSource: c.store.forecast?.source, location: c.location,
+                    alerts: c.alerts, calendar: c.calendar) {}
                     .preferredColorScheme(Theme.pageScheme),
                 width: 520, height: 680, name: "settings")
             await render(

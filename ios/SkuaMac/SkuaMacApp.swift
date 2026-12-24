@@ -33,7 +33,10 @@ struct SkuaMacApp: App {
         Settings {
             SettingsSheet(
                 style: MacController.shared.style,
-                forecastSource: MacController.shared.store.forecast?.source
+                forecastSource: MacController.shared.store.forecast?.source,
+                location: MacController.shared.location,
+                alerts: MacController.shared.alerts,
+                calendar: MacController.shared.calendar
             ) {
                 Task { await MacController.shared.load() }
             }
@@ -134,6 +137,8 @@ struct SkuaCommands: Commands {
             }
             Divider()
             Button("My Location") {
+                // The window raises the alert that says location is off.
+                if MacController.shared.location.permission == .refused { openWindow(id: MacScene.main) }
                 MacController.shared.showMyLocation()
             }
             .keyboardShortcut("0")

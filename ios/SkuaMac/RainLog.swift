@@ -77,7 +77,10 @@ enum RainLog {
     // record fetches the forecast and the station reports and appends the
     // entry. It reports whether the call was made.
     static func record(now: Date = Date()) async -> Bool {
-        let place = SharedStore.lastLocation()
+        guard let place = SharedStore.lastLocation() else {
+            FileHandle.standardError.write(Data("rain log: no place chosen yet\n".utf8))
+            return false
+        }
         var entry: Entry
         do {
             let fc = try await WeatherKitProvider.forecast(lat: place.lat, lon: place.lon)

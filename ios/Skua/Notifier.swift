@@ -18,11 +18,6 @@ enum Notifier {
     // lightningSeenKey tracks the last notified storm so each fires once.
     private static let lightningSeenKey = "skua.lightning.notified"
 
-    // requestPermission asks once for notification authorization.
-    static func requestPermission() {
-        UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
-    }
-
     // scheduleReminder fires a one-off local notification at a future moment, used
     // by the flight plan's remind-me action. It asks for permission first so a tap
     // works even before the app has been granted alerts.
@@ -43,12 +38,12 @@ enum Notifier {
     }
 
     // notify raises one notification per unseen severe alert, unless alerts are
-    // switched off.
-    static func notify(alerts: [WeatherAlert], place: String) {
+    // switched off or the system does not allow them.
+    static func notify(alerts: [WeatherAlert], place: String) async {
         guard !TestRun.isOn else { return }
         guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return }
         let severe = alerts.filter { $0.severity == "Severe" || $0.severity == "Extreme" }
-        guard !severe.isEmpty else { return }
+        guard !severe.isEmpty, await Permission.alerts() == .allowed else { return }
         var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
         for a in severe where !seen.contains(a.id) {
             let content = UNMutableNotificationContent()
@@ -57,25 +52,27 @@ enum Notifier {
             content.sound = .default
             let req = UNNotificationRequest(
                 identifier: a.id, content: content, trigger: nil)
-            UNUserNotificationCenter.current().add(req)
+            try? await UNUserNotificationCenter.current().add(req)
             seen.insert(a.id)
         }
         UserDefaults.standard.set(Array(seen.suffix(50)), forKey: seenKey)
     }
 
     // notifyLightning raises one notification when a storm is imminent or the
-    // risk runs high, unless alerts are off, deduped by the storm's hour.
-    static func notifyLightning(_ lightning: Lightning?, place: String) {
+    // risk runs high, unless alerts are off here or in the system, deduped by
+    // the storm's hour.
+    static func notifyLightning(_ lightning: Lightning?, place: String) async {
         guard !TestRun.isOn else { return }
         guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return }
         guard let l = lightning, l.hasNext, l.imminent || l.level >= 3 else { return }
+        guard await Permission.alerts() == .allowed else { return }
         let id = "lightning-\(Int(l.next.timeIntervalSince1970))"
         guard UserDefaults.standard.string(forKey: lightningSeenKey) != id else { return }
         let content = UNMutableNotificationContent()
         content.title = alertTitle(l.imminent ? "Storm closing in" : "\(l.risk.capitalized) storm risk", place: place)
         content.body = l.headline
         content.sound = .default
-        UNUserNotificationCenter.current().add(
+        try? await UNUserNotificationCenter.current().add(
             UNNotificationRequest(identifier: id, content: content, trigger: nil))
         UserDefaults.standard.set(id, forKey: lightningSeenKey)
     }
@@ -106,25 +103,30 @@ enum Notifier {
 
     // backgroundCheck fetches alerts for the device's own location, or the last
     // shown place when that is not known, and notifies. It also refreshes the
-    // rain alert and the rain countdown for the device's own location. A countdown with no forecast to check it
-    // against ends once its rain has come and gone.
+    // rain alert and the rain countdown for the device's own location. A
+    // countdown with no forecast to check it against ends once its rain has
+    // come and gone. With no place at all there is nothing to check.
     static func backgroundCheck() async {
         let last = SharedStore.lastLocation()
-        let loc = WidgetPlaces.watched(fix: ownPlace, last: last)
+        guard let loc = WidgetPlaces.watched(fix: ownPlace, last: last) else {
+            scheduleRefresh()
+            return
+        }
         if let found = try? await SkuaClient.shared.alerts(lat: loc.lat, lon: loc.lon) {
-            notify(alerts: found.alerts, place: loc.name)
+            await notify(alerts: found.alerts, place: loc.name)
         }
         let fc = loc.here ? try? await WeatherKitProvider.forecastWithFallback(lat: loc.lat, lon: loc.lon) : nil
         if let fc {
+            let allowed = await Permission.alerts() == .allowed
             #if os(iOS)
             WatchLink.shared.start()
             WatchLink.shared.phoneFetched(
                 fc, place: SyncPlace(name: loc.name, lat: loc.lat, lon: loc.lon, zone: TimeZone.current.identifier, isFix: true))
-            if let plan = RainAlert.update(fc, place: loc.name) { WatchLink.shared.claim(plan) }
+            if let plan = RainAlert.update(fc, place: loc.name, allowed: allowed) { WatchLink.shared.claim(plan) }
             // The control shows the place on screen, which may be another one.
-            if last.fix { ControlSnapshot.save(.make(fc, place: loc.name, imperial: imperialUnits(), now: Date())) }
+            if last?.fix == true { ControlSnapshot.save(.make(fc, place: loc.name, imperial: imperialUnits(), now: Date())) }
             #else
-            RainAlert.update(fc, place: loc.name)
+            RainAlert.update(fc, place: loc.name, allowed: allowed)
             #endif
         }
         #if os(iOS)

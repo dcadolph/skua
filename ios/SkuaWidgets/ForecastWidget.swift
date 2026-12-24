@@ -14,6 +14,8 @@ struct SkuaEntry: TimelineEntry {
     let forecast: Forecast?
     // lightning is the storm read, loaded only for storm-aware content.
     let lightning: Lightning?
+    // hasPlace is false when Skua has nowhere to look yet.
+    var hasPlace = true
     // here reports the phone's own location.
     var here = true
     // link opens the app on the entry's place.
@@ -33,12 +35,12 @@ enum SkuaData {
                      palette: PaletteChoice = .match) async -> SkuaEntry {
         let spot = await WidgetSpot.load(place)
         var lightning: Lightning?
-        if content == .flightPlan || content == .lightning {
+        if spot.hasPlace, content == .flightPlan || content == .lightning {
             lightning = try? await SkuaClient.shared.lightning(lat: spot.lat, lon: spot.lon)
         }
         return SkuaEntry(
             date: Date(), content: content, name: spot.name, forecast: spot.forecast, lightning: lightning,
-            here: spot.here, link: spot.link, zone: spot.zone, palette: palette.palette)
+            hasPlace: spot.hasPlace, here: spot.here, link: spot.link, zone: spot.zone, palette: palette.palette)
     }
 }
 
@@ -46,7 +48,7 @@ enum SkuaData {
 struct SkuaProvider: AppIntentTimelineProvider {
     // placeholder is the gallery stand-in before data loads.
     func placeholder(in context: Context) -> SkuaEntry {
-        SkuaEntry(date: Date(), content: .conditions, name: "Austin", forecast: nil, lightning: nil)
+        SkuaEntry(date: Date(), content: .conditions, name: "My location", forecast: nil, lightning: nil)
     }
 
     // snapshot supplies a single entry for previews and transitions.
@@ -97,6 +99,8 @@ struct SkuaWidgetView: View {
     @ViewBuilder private var content: some View {
         let size = PhoneWidgetSize(family)
         switch family {
+        case _ where !entry.hasPlace:
+            FaceEmpty(size: size, hasPlace: false)
         case _ where size == .extraLarge || size == .extraLargePortrait:
             if let fc = entry.forecast {
                 DayFace(fc: fc, place: entry.name, here: entry.here, date: entry.date, size: size)

@@ -53,8 +53,12 @@ struct ControlSnapshot: Codable, Equatable, Sendable {
     }
 
     // label is what the control shows for a snapshot at a moment: the
-    // temperature and sky while fresh, else a plain way into the app.
-    static func label(_ snap: ControlSnapshot?, now: Date) -> Label {
+    // temperature and sky while fresh, else a plain way into the app, which
+    // says what to do there when Skua has no place yet.
+    static func label(_ snap: ControlSnapshot?, now: Date, hasPlace: Bool = true) -> Label {
+        guard hasPlace else {
+            return Label(title: "Open Skua", subtitle: "to choose a place", symbol: "location.magnifyingglass")
+        }
         guard let snap, now.timeIntervalSince(snap.time) < freshFor, now >= snap.time.addingTimeInterval(-300) else {
             return Label(title: "Skua", subtitle: "Tap to update", symbol: "cloud.sun.fill")
         }

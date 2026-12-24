@@ -229,6 +229,7 @@ targets:
       - Skua/Nowcast.swift
       - Skua/BonxieArt.swift
       - Skua/RainAlert.swift
+      - Skua/Permission.swift
     info:
       path: SkuaWatch/Info.plist
       properties:
@@ -339,7 +340,33 @@ targets:
         SWIFT_VERSION: "5.9"
     dependencies:
       - target: Skua
+  SkuaWalk:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SkuaWalk
+        excludes:
+          - walk.sh
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.dcadolph.SkuaWalk
+        TARGETED_DEVICE_FAMILY: 1
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ${SKUA_DEV_TEAM}
+        SWIFT_VERSION: "5.9"
+    dependencies:
+      - target: Skua
 schemes:
+  SkuaWalk:
+    build:
+      targets:
+        Skua: all
+        SkuaWalk: [test]
+    test:
+      config: Debug
+      targets:
+        - SkuaWalk
   SkuaShots:
     build:
       targets:

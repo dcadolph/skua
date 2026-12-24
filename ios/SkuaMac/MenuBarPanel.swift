@@ -23,9 +23,39 @@ struct MenuBarPanel: View {
     var floating = false
     @ObservedObject private var store = MacController.shared.store
     @ObservedObject private var style = MacController.shared.style
+    @ObservedObject private var location = MacController.shared.location
     @Environment(\.openWindow) private var openWindow
 
+    // placeless reports that Skua has nowhere to look and nothing on its way.
+    private var placeless: Bool { store.coordinate == nil && !location.isLooking }
+
     var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if placeless {
+                Text("Choose a place in the Skua window")
+                    .font(.system(size: 15, design: .serif))
+                    .foregroundStyle(Theme.text)
+                openButton
+            } else {
+                weather
+            }
+        }
+        .padding(14)
+        .frame(width: 360)
+        .background(Theme.ground)
+    }
+
+    // openButton brings the main window forward.
+    private var openButton: some View {
+        Button("Open Skua") {
+            openWindow(id: MacScene.main)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+        .keyboardShortcut(.defaultAction)
+    }
+
+    // weather is the panel once there is a place, with its row of buttons.
+    private var weather: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let fc = store.forecast {
                 hero(fc)
@@ -46,11 +76,7 @@ struct MenuBarPanel: View {
             }
             Divider()
             HStack {
-                Button("Open Skua") {
-                    openWindow(id: MacScene.main)
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-                .keyboardShortcut(.defaultAction)
+                openButton
                 Button {
                     Task { await MacController.shared.load() }
                 } label: {
@@ -80,9 +106,6 @@ struct MenuBarPanel: View {
             }
             .buttonStyle(.borderless)
         }
-        .padding(14)
-        .frame(width: 360)
-        .background(Theme.ground)
     }
 
     // hero is a short sky scene with the place, temperature, and conditions.

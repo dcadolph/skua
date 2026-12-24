@@ -7,7 +7,7 @@ import XCTest
 // FakeCalendar is a calendar the tests can change.
 @MainActor
 private final class FakeCalendar: CalendarSource {
-    var canRead = true
+    var permission = Permission.allowed
     // all is every event the calendar holds.
     var all: [CalEvent] = []
     // reads counts the times the events were read.
@@ -15,10 +15,7 @@ private final class FakeCalendar: CalendarSource {
     // asks counts the times access was asked for.
     private(set) var asks = 0
 
-    func askAccess() async -> Bool {
-        asks += 1
-        return canRead
-    }
+    func askAccess() async { asks += 1 }
 
     func events(from start: Date, to end: Date) -> [CalEvent] {
         reads += 1
@@ -104,11 +101,11 @@ final class CalendarStoreTests: XCTestCase {
         calendar.all = [event("run", in: 2)]
         let s = store()
         s.refresh()
-        XCTAssertTrue(s.authorized)
-        calendar.canRead = false
+        XCTAssertEqual(s.permission, .allowed)
+        calendar.permission = .refused
         s.refresh()
         XCTAssertEqual(s.events, [])
-        XCTAssertFalse(s.authorized)
+        XCTAssertEqual(s.permission, .refused)
         XCTAssertEqual(calendar.asks, 0)
     }
 

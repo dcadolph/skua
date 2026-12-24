@@ -37,10 +37,9 @@ enum WidgetGallery {
     // run draws every sheet once the forecast is in, then leaves a marker
     // file so the capture script knows it is done.
     static func run(_ store: WeatherStore) async {
-        guard isOn, let fc = store.forecast else { return }
+        guard isOn, let fc = store.forecast, let at = store.coordinate else { return }
         // The saved place is the shot place again, so a recorded shoot needs
         // no second recording.
-        let at = store.coordinate
         let other = try? await WeatherKitProvider.forecastWithFallback(lat: at.latitude, lon: at.longitude)
         let date = FixtureReplay.isOn ? Date() : fc.current.time
         let scene = Scene(fc: fc, place: store.placeName, other: other, otherPlace: store.placeName, date: date)

@@ -21,11 +21,10 @@ struct CalEvent: Identifiable, Equatable {
 // the device's own.
 @MainActor
 protocol CalendarSource: AnyObject {
-    // canRead reports whether the person has given full calendar access.
-    var canRead: Bool { get }
-    // askAccess raises the system's question the first time, and answers
-    // whether access is given.
-    func askAccess() async -> Bool
+    // permission is the system's answer for full calendar access.
+    var permission: Permission { get }
+    // askAccess raises the system's question, which shows only the first time.
+    func askAccess() async
     // events lists the timed events between two moments, across all calendars.
     func events(from start: Date, to end: Date) -> [CalEvent]
 }
@@ -35,11 +34,16 @@ protocol CalendarSource: AnyObject {
 final class DeviceCalendar: CalendarSource {
     private let store = EKEventStore()
 
-    var canRead: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
-
-    func askAccess() async -> Bool {
-        (try? await store.requestFullAccessToEvents()) ?? false
+    // Skua has to read events, so leave to only add them counts as a no.
+    var permission: Permission {
+        switch EKEventStore.authorizationStatus(for: .event) {
+        case .notDetermined: .notAsked
+        case .fullAccess: .allowed
+        default: .refused
+        }
     }
+
+    func askAccess() async { _ = try? await store.requestFullAccessToEvents() }
 
     func events(from start: Date, to end: Date) -> [CalEvent] {
         store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
@@ -59,8 +63,8 @@ final class DeviceCalendar: CalendarSource {
 final class CalendarStore: ObservableObject {
     // events is the upcoming timed events, soonest first.
     @Published private(set) var events: [CalEvent] = []
-    // authorized reports whether calendar access was granted.
-    @Published private(set) var authorized = false
+    // permission is the system's answer for the calendar.
+    @Published private(set) var permission: Permission
 
     // nextEvent is the soonest event starting within the next eighteen hours, for
     // the bird to weather-check. Nil when nothing is coming up that soon.
@@ -87,7 +91,9 @@ final class CalendarStore: ObservableObject {
     // init starts empty and listens for calendar changes. Nothing is read until
     // refresh, request, or a change.
     init(source: CalendarSource? = nil, settle: Duration = .seconds(1), now: @escaping () -> Date = Date.init) {
-        self.source = source ?? DeviceCalendar()
+        let source = source ?? DeviceCalendar()
+        self.source = source
+        permission = CaptureRun.isOn ? .allowed : source.permission
         self.settle = settle
         self.now = now
         #if DEBUG
@@ -113,11 +119,11 @@ final class CalendarStore: ObservableObject {
         }
     }
 
-    // request asks for calendar access once and loads events on grant. It is safe
-    // to call every launch; the system only prompts the first time.
+    // request asks for calendar access, for a tap on Connect calendar, and
+    // loads events on a yes.
     func request() {
         Task {
-            _ = await source.askAccess()
+            await source.askAccess()
             refresh()
         }
     }
@@ -128,8 +134,9 @@ final class CalendarStore: ObservableObject {
     // events as before announce nothing, so an unchanged calendar redraws nothing.
     func refresh() {
         guard !fixed else { return }
-        let allowed = source.canRead
-        if authorized != allowed { authorized = allowed }
+        let answer = source.permission
+        if !CaptureRun.isOn, permission != answer { permission = answer }
+        let allowed = answer == .allowed
         let from = now()
         let found = allowed
             ? Array(source.events(from: from, to: from.addingTimeInterval(10 * 86400))

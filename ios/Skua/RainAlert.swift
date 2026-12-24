@@ -149,15 +149,17 @@ enum RainAlert {
     // update schedules, replaces, or withdraws the rain alert after a fetch,
     // and returns the plan it scheduled so the caller can claim it with the
     // other device, nil when it scheduled nothing. defers is set when the
-    // other device owns the alert for this place.
+    // other device owns the alert for this place. allowed is whether the
+    // system lets this device post: without it nothing is scheduled or claimed,
+    // so the other device still speaks.
     @discardableResult
-    static func update(_ fc: Forecast, place: String, now: Date = Date(), defers: Bool = false) -> Plan? {
+    static func update(_ fc: Forecast, place: String, allowed: Bool, now: Date = Date(), defers: Bool = false) -> Plan? {
         guard !TestRun.isOn else { return nil }
         let d = defaults
         let lastStart = d.object(forKey: startKey) as? Double
         let lastFire = d.object(forKey: fireKey) as? Double
         let decision = decide(
-            plan: plan(fc, now: now), enabled: enabled, defers: defers,
+            plan: plan(fc, now: now), enabled: enabled && allowed, defers: defers,
             lastStart: lastStart.map { Date(timeIntervalSince1970: $0) },
             lastFire: lastFire.map { Date(timeIntervalSince1970: $0) }, peer: peer, now: now)
         guard case .schedule(let plan) = decision else {

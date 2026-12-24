@@ -28,6 +28,8 @@ struct MacForecastView: View {
     // gridWidth is the narrowest dashboard that shows the ten-day grid, where
     // an hour's cell still holds its number.
     private static let gridWidth: CGFloat = 780
+    // askWidth is the widest the alerts card runs, so its words stay readable.
+    private static let askWidth: CGFloat = 640
 
     var body: some View {
         ZStack {
@@ -58,6 +60,9 @@ struct MacForecastView: View {
                                 }
                                 .padding(.top, -8)
                             }
+                            if !store.warnedHere {
+                                AlertsAsk().frame(maxWidth: Self.askWidth)
+                            }
                         }
                         .environment(\.colorScheme, .dark)
                         .background(alignment: .bottom) {
@@ -66,6 +71,9 @@ struct MacForecastView: View {
                         if let fc = store.forecast {
                             if !store.alerts.isEmpty {
                                 AlertsCard(alerts: store.alerts)
+                            }
+                            if store.warnedHere {
+                                AlertsAsk().frame(maxWidth: Self.askWidth)
                             }
                             let table = width >= Self.gridWidth
                             if table {
@@ -78,10 +86,12 @@ struct MacForecastView: View {
                             }
                             WeatherCredit(source: fc.source)
                         } else if !store.failed {
-                            ProgressView()
-                                .tint(Theme.accent)
-                                .frame(maxWidth: .infinity)
-                                .padding(.top, 160)
+                            PlaceGate {
+                                ProgressView()
+                                    .tint(Theme.accent)
+                            }
+                            .frame(maxWidth: 460)
+                            .frame(maxWidth: .infinity, minHeight: max(0, geo.size.height - padding * 2 - 18))
                         }
                     }
                     .padding(padding)
@@ -232,7 +242,7 @@ struct MacForecastView: View {
     // skyScene follows whatever hour is displayed, so hovering over tonight's
     // rain darkens the whole window.
     private var skyScene: SkyScene {
-        guard let d = store.forecast?.readout(scrub: scrub) else { return .clearNight }
+        guard let d = store.forecast?.readout(scrub: scrub) else { return .clear() }
         return SkyScene.from(condition: d.condition, isDay: !d.night)
     }
 

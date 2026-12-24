@@ -9,6 +9,7 @@ struct ContentView: View {
     @StateObject private var places = PlacesStore()
     @StateObject private var plans = PlansStore()
     @StateObject private var calendar = CalendarStore()
+    @StateObject private var alertsAccess = AlertsAccess()
     @StateObject private var style = StyleStore()
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(VoiceChoice.key) private var level = VoiceChoice.standard
@@ -18,6 +19,9 @@ struct ContentView: View {
     @State private var scrub: Int?
     @State private var showLayout = false
     @State private var showPlaces = false
+    // hereWanted remembers a tap on My location in the place search, acted on
+    // once the search has closed, since it may raise an alert of its own.
+    @State private var hereWanted = false
     @State private var showSettings = false
     #if DEBUG
     // showPlanShot opens the new plan sheet for a -SkuaShotSheet plan capture,
@@ -61,12 +65,11 @@ struct ContentView: View {
             SharedStore.shareUnits()
             WatchLink.shared.start()
             AlertPresenter.install()
+            await alertsAccess.refresh()
             if !Self.quietLaunch {
-                location.request()
-                Notifier.requestPermission()
-                calendar.request()
+                location.start(hasPlace: store.coordinate != nil)
             } else if Self.askAlerts {
-                Notifier.requestPermission()
+                await alertsAccess.ask()
                 #if DEBUG
                 RainAlert.forgetForCapture()
                 #endif
@@ -89,12 +92,15 @@ struct ContentView: View {
             }
             #endif
         }
+        .modifier(AskHost(
+            store: store, location: location, alerts: alertsAccess, calendar: calendar,
+            choosePlace: { showPlaces = true }))
         .sheet(isPresented: $showLayout) {
             LayoutSheet(layout: layout)
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(style: style, forecastSource: store.forecast?.source, forecast: store.forecast,
-                          placeName: store.placeName) {
+                          placeName: store.placeName, location: location, alerts: alertsAccess, calendar: calendar) {
                 Task { await store.load(level: level, next: calendar.nextEvent) }
             }
         }
@@ -110,11 +116,15 @@ struct ContentView: View {
         }
         #endif
         .sheet(isPresented: $showPlaces) {
-            LocationSheet(places: places) { coord, name in
-                store.use(coord, name: name)
-                Task { await store.load(level: level, next: calendar.nextEvent) }
-            } onMyLocation: {
+            if hereWanted {
+                hereWanted = false
                 location.request()
+            }
+        } content: {
+            LocationSheet(places: places) { coord, name in
+                show(coord, name: name)
+            } onMyLocation: {
+                hereWanted = true
             }
         }
         .onChange(of: level) { newLevel in
@@ -126,6 +136,7 @@ struct ContentView: View {
             Task { await RainActivityController.sweep() }
             style.refresh()
             calendar.refresh()
+            Task { await alertsAccess.refresh() }
             Task { await store.reloadIfStale(level: level, next: calendar.nextEvent) }
         }
         .onReceive(NotificationCenter.default.publisher(for: WatchLink.settingsChanged)) { _ in
@@ -154,6 +165,13 @@ struct ContentView: View {
         }
     }
 
+    // show switches to a chosen place and loads it.
+    private func show(_ coord: CLLocationCoordinate2D, name: String) {
+        location.placeChosen()
+        store.use(coord, name: name)
+        Task { await store.load(level: level, next: calendar.nextEvent) }
+    }
+
     // open follows a link from a widget, a control, or a Live Activity: the
     // phone's own location, a place, or the radar.
     private func open(_ url: URL) {
@@ -165,13 +183,12 @@ struct ContentView: View {
             page = 0
         case .here:
             page = 0
-            if !store.isDeviceFix { location.request() }
+            if !store.isDeviceFix { location.requestQuietly() }
         case .place(let p):
             page = 0
-            guard abs(store.coordinate.latitude - p.lat) > 0.0001 || abs(store.coordinate.longitude - p.lon) > 0.0001
-                    || store.isDeviceFix else { return }
-            store.use(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
-            Task { await store.load(level: level, next: calendar.nextEvent) }
+            if !store.isDeviceFix, let at = store.coordinate, abs(at.latitude - p.lat) <= 0.0001,
+               abs(at.longitude - p.lon) <= 0.0001 { return }
+            show(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
         }
     }
 
@@ -187,7 +204,7 @@ struct ContentView: View {
     // skyScene follows whatever hour is displayed, so scrubbing into tonight's
     // rain darkens the whole sky.
     private var skyScene: SkyScene {
-        guard let d = store.forecast?.readout(scrub: scrub) else { return .clearNight }
+        guard let d = store.forecast?.readout(scrub: scrub) else { return .clear() }
         return SkyScene.from(condition: d.condition, isDay: !d.night)
     }
 
@@ -224,9 +241,12 @@ struct ContentView: View {
                     .padding(.vertical, 5)
                     .background(.ultraThinMaterial, in: Capsule())
                 }
-                hero
+                PlaceGate { hero }
                 if let fc = store.forecast {
                     PhoneHourStrip(forecast: fc, scrub: $scrub)
+                }
+                if !store.warnedHere {
+                    AlertsAsk()
                 }
                 if let fc = store.forecast, scrub == nil {
                     HeroFacts(forecast: fc)
@@ -238,6 +258,9 @@ struct ContentView: View {
               .background(alignment: .bottom) { SkyBand(scene: skyScene, bleed: 16, gap: 14) }
                 if !store.alerts.isEmpty {
                     AlertsCard(alerts: store.alerts)
+                }
+                if store.warnedHere {
+                    AlertsAsk()
                 }
                 if let fc = store.forecast {
                     if smartStormActive {
@@ -272,7 +295,7 @@ struct ContentView: View {
                     }
                     .padding(.top, 6)
                 } else if !store.failed {
-                    ProgressView().tint(Theme.accent).padding(.top, 40)
+                    PlaceWait()
                 }
             }
             .padding(.horizontal, 16)
@@ -396,9 +419,7 @@ struct ContentView: View {
                 }
                 ForEach(places.places) { p in
                     placeChip(p.name, active: store.isShowing(p)) {
-                        store.use(
-                            CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
-                        Task { await store.load(level: level, next: calendar.nextEvent) }
+                        show(CLLocationCoordinate2D(latitude: p.lat, longitude: p.lon), name: p.name)
                     }
                     .contextMenu {
                         Button(role: .destructive) {
@@ -460,10 +481,12 @@ struct ContentView: View {
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(Theme.muted)
                     }
-                    Text(store.placeName)
-                        .font(.system(size: 30, weight: .semibold, design: .serif))
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(2)
+                    if !store.placeName.isEmpty {
+                        Text(store.placeName)
+                            .font(.system(size: 30, weight: .semibold, design: .serif))
+                            .foregroundStyle(Theme.text)
+                            .lineLimit(2)
+                    }
                 }
             }
             Spacer()

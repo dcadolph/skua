@@ -35,7 +35,7 @@ final class WidgetPlacesTests: XCTestCase {
         let far = WidgetPlaces.resolve(.here, live: (35.0, -90.0), fix: dallas, last: last)
         XCTAssertEqual(far, ResolvedPlace(name: "My location", lat: 35.0, lon: -90.0, here: true))
         let noFix = WidgetPlaces.resolve(.here, live: (35.0, -90.0), fix: nil, last: last)
-        XCTAssertEqual(noFix.name, "My location")
+        XCTAssertEqual(noFix?.name, "My location")
         let stale = WidgetPlaces.resolve(.here, live: nil, fix: dallas, last: last)
         XCTAssertEqual(stale, ResolvedPlace(name: "Dallas", lat: 32.78, lon: -96.8, here: true))
         let first = WidgetPlaces.resolve(.here, live: nil, fix: nil, last: last)

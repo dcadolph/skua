@@ -63,21 +63,33 @@ struct FacePlace: View {
     }
 }
 
-// FaceEmpty is what a face shows before its first forecast.
+// FaceEmpty is what a face shows before its first forecast, or before Skua has
+// any place to look.
 struct FaceEmpty: View {
     // palette is the palette this view draws in, the app's own unless a widget picks one.
     @Environment(\.palette) private var palette
     // size is the slot drawn in.
     let size: PhoneWidgetSize
+    // hasPlace is false when Skua has nowhere to look yet.
+    var hasPlace = true
 
     var body: some View {
         switch size {
+        case .inline where !hasPlace: Text("Open Skua")
+        case .circular where !hasPlace:
+            ZStack {
+                AccessoryWidgetBackground()
+                Text("Open Skua").font(.system(size: 12, weight: .semibold)).multilineTextAlignment(.center)
+            }
+        case .rectangular where !hasPlace:
+            Text("Open Skua to choose a place").font(.system(size: 14, weight: .medium))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         case .inline: Text("Skua: open the app")
         case .circular: ZStack { AccessoryWidgetBackground(); Text("--") }
         default:
             VStack(spacing: 6) {
                 Image(systemName: "cloud.fill").font(.system(size: 22))
-                Text("Open Skua to load the forecast").font(.system(size: 12, weight: .medium))
+                Text(hasPlace ? "Open Skua to load the forecast" : "Open Skua to choose a place").font(.system(size: 12, weight: .medium))
                     .multilineTextAlignment(.center)
             }
             .foregroundStyle(palette.muted)
@@ -106,12 +118,14 @@ struct DesignWidgetFace: View {
     let size: PhoneWidgetSize
     // look is the full color, tinted, or Lock Screen look.
     var look = GaugeLook.full
+    // hasPlace is false when Skua has nowhere to look yet.
+    var hasPlace = true
 
     var body: some View {
         if let fc {
             face(fc, PhoneDesigns.drawn(design.design))
         } else {
-            FaceEmpty(size: size)
+            FaceEmpty(size: size, hasPlace: hasPlace)
         }
     }
 

@@ -15,6 +15,8 @@ final class MacController: ObservableObject {
     let store = WeatherStore()
     // location tracks the Mac's position.
     let location = LocationProvider()
+    // alerts is the system's answer for notifications.
+    let alerts = AlertsAccess()
     // layout is the card list, shared with the phone's layout settings.
     let layout = LayoutStore()
     // places is the saved place list.
@@ -64,15 +66,12 @@ final class MacController: ObservableObject {
         VoiceChoice.resolve(UserDefaults.standard.string(forKey: VoiceChoice.key))
     }
 
-    // start asks for permissions, wires location and calendar updates, and
-    // begins the refresh loop. Calling it again does nothing.
+    // start wires location and calendar updates and begins the refresh loop.
+    // It asks the system's questions of nobody. Calling it again does nothing.
     func start() {
         guard !started else { return }
         started = true
         CloudSync.start()
-        location.request()
-        Notifier.requestPermission()
-        calendar.request()
         location.$fix
             .compactMap { $0 }
             .sink { [weak self] fix in
@@ -112,6 +111,8 @@ final class MacController: ObservableObject {
             .sink { [weak self] _ in Task { await self?.refreshIfStale() } }
             .store(in: &subscriptions)
         calendar.refresh()
+        location.start(hasPlace: store.coordinate != nil)
+        Task { await alerts.refresh() }
         Task { await load() }
         Task { await refreshLoop() }
     }
@@ -129,8 +130,14 @@ final class MacController: ObservableObject {
     // load fetches everything for the current place.
     func load() async {
         await store.load(level: level, next: calendar.nextEvent)
-        await tenDay.load(store.coordinate, fallback: store.forecast?.hourly ?? [])
+        await loadTenDay()
         await refreshGlances()
+    }
+
+    // loadTenDay fetches the grid's hours for the current place, if any.
+    private func loadTenDay() async {
+        guard let at = store.coordinate else { return }
+        await tenDay.load(at, fallback: store.forecast?.hourly ?? [])
     }
 
     // refreshGlances files the shown forecast under its sidebar row, then
@@ -156,12 +163,12 @@ final class MacController: ObservableObject {
 
     // show switches to a saved place and loads it.
     func show(_ place: SavedPlace) {
-        store.use(CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon), name: place.name)
-        Task { await load() }
+        pick(CLLocationCoordinate2D(latitude: place.lat, longitude: place.lon), name: place.name)
     }
 
     // pick switches to a searched coordinate and loads it.
     func pick(_ coord: CLLocationCoordinate2D, name: String) {
+        location.placeChosen()
         store.use(coord, name: name)
         Task { await load() }
     }
@@ -180,7 +187,8 @@ final class MacController: ObservableObject {
         }
     }
 
-    // showMyLocation asks for a fresh fix, which loads when it arrives.
+    // showMyLocation asks for a fresh fix, which loads when it arrives. With
+    // location off, the main window says so.
     func showMyLocation() {
         location.request()
     }
@@ -191,8 +199,9 @@ final class MacController: ObservableObject {
     // The calendar is read first, so Bonxie's line has the right next event.
     func refreshIfStale() async {
         calendar.refresh()
+        await alerts.refresh()
         await store.reloadIfStale(level: level, next: calendar.nextEvent)
-        await tenDay.load(store.coordinate, fallback: store.forecast?.hourly ?? [])
+        await loadTenDay()
         await refreshGlances()
     }
 

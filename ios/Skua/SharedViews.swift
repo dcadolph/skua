@@ -108,8 +108,8 @@ struct CardView: View {
         case "plans":
             PlansCard(
                 plans: plans, places: places,
-                fallback: CLLocationCoordinate2D(
-                    latitude: store.coordinate.latitude, longitude: store.coordinate.longitude))
+                fallback: store.coordinate
+                    ?? CLLocationCoordinate2D(latitude: fc.location.lat, longitude: fc.location.lon))
         case "graph":
             GraphCard(
                 hours: Array(fc.hourly.prefix(48)),
@@ -536,16 +536,23 @@ struct RadarPane: View {
     @State private var frame = 0
     @State private var satellite = false
     @State private var recenter = 0
+    @Environment(\.asks) private var asks
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if let radar = store.radar {
+            if let card = asks.place {
+                ViewThatFits(in: .vertical) {
+                    placeAsk(card)
+                    ScrollView { placeAsk(card) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .padding(.bottom, bottomInset)
+            } else if let radar = store.radar, let at = store.coordinate {
                 let frames = satellite ? radar.satellite : radar.frames
                 RadarMapView(
                     host: radar.host, frames: frames,
                     tileColor: satellite ? "0/0_0" : "2/1_1",
-                    center: CLLocationCoordinate2D(
-                        latitude: store.coordinate.latitude, longitude: store.coordinate.longitude),
+                    center: at,
                     playing: playing,
                     recenterToken: recenter,
                     frameIndex: $frame
@@ -557,6 +564,13 @@ struct RadarPane: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+    }
+
+    // placeAsk is the place card's short form, in place of the map.
+    private func placeAsk(_ card: PlaceCard) -> some View {
+        PlaceAskCard(card: card, brief: true)
+            .frame(maxWidth: 460)
+            .padding(16)
     }
 
     // controls is the mode toggle, playback, and the timeline over the map.

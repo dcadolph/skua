@@ -16,6 +16,12 @@ struct SettingsSheet: View {
     var forecast: Forecast? = nil
     // placeName names the place the forecast is for.
     var placeName = ""
+    // location knows whether the system allows the device's own location.
+    @ObservedObject var location: LocationProvider
+    // alerts is the system's answer for notifications.
+    @ObservedObject var alerts: AlertsAccess
+    // calendar is the calendar and the system's answer for it.
+    @ObservedObject var calendar: CalendarStore
     // onChanged fires after any setting that affects the dashboard, so the
     // caller can reload.
     let onChanged: () -> Void
@@ -55,6 +61,8 @@ struct SettingsSheet: View {
             }
             .pageList()
             .task {
+                calendar.refresh()
+                await alerts.refresh()
                 if forecastSource == WeatherKitProvider.source {
                     attribution = try? await WeatherKitProvider.attribution()
                 }
@@ -125,21 +133,38 @@ struct SettingsSheet: View {
                 .pickerStyle(.segmented)
                 .frame(width: 170)
             }
-            Toggle(isOn: $notify) {
+            Toggle(isOn: alertSwitch($notify, needs: [alerts.permission])) {
                 HStack(spacing: 10) {
                     chip("bell.badge.fill", Theme.warn)
                     Text("Severe weather alerts")
                 }
             }
             .tint(Theme.accent)
-            Toggle(isOn: $rainAlerts) {
+            .disabled(alerts.permission == .refused)
+            Toggle(isOn: alertSwitch($rainAlerts, needs: [alerts.permission, location.permission])) {
                 HStack(spacing: 10) {
                     chip("cloud.rain.fill", Theme.rain)
-                    Text("Rain starting soon")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Rain starting soon")
+                        if location.permission != .allowed {
+                            Text("Rain alerts need your location.")
+                                .font(.caption)
+                                .foregroundStyle(Theme.pageMuted)
+                        }
+                    }
                 }
             }
             .tint(Theme.accent)
-            .disabled(!notify)
+            .disabled(!notify || alerts.permission == .refused || location.permission != .allowed)
+            if alerts.permission == .refused {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Notifications are off for Skua in your device's settings.")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.pageMuted)
+                    settingsButton(.alerts)
+                }
+            }
+            calendarRow
             #if os(iOS)
             Toggle(isOn: $rainActivity) {
                 HStack(spacing: 10) {
@@ -286,6 +311,44 @@ struct SettingsSheet: View {
                 .font(.footnote)
                 .foregroundStyle(Theme.pageMuted)
         }
+    }
+
+    // alertSwitch is an alert switch as it stands: On only when the setting is
+    // on and the system allows what the alert needs. Only a tap writes the
+    // setting, and the first tap to On raises the system's question.
+    private func alertSwitch(_ stored: Binding<Bool>, needs: [Permission?]) -> Binding<Bool> {
+        let shown = AlertSwitch.shown(stored: stored.wrappedValue, needs: needs)
+        return Binding { shown } set: { on in
+            stored.wrappedValue = on
+            if on, alerts.permission == .notAsked {
+                Task { await alerts.ask() }
+            }
+        }
+    }
+
+    // calendarRow says whether Skua reads the calendar, with the way to change
+    // it.
+    private var calendarRow: some View {
+        HStack(spacing: 10) {
+            chip("calendar", Theme.cyan)
+            Text("Calendar")
+            Spacer()
+            Text(calendar.permission == .allowed ? "Connected" : "Off")
+                .foregroundStyle(Theme.pageMuted)
+            switch calendar.permission {
+            case .allowed: EmptyView()
+            case .notAsked:
+                Button(AskAction.connectCalendar.label) { calendar.request() }
+                    .buttonStyle(.borderless)
+            case .refused: settingsButton(.calendar)
+            }
+        }
+    }
+
+    // settingsButton opens the device's own settings.
+    private func settingsButton(_ page: SystemSettings) -> some View {
+        Button("Open Settings") { page.open() }
+            .buttonStyle(.borderless)
     }
 
     // chip is the colored icon square that gives settings rows identity.

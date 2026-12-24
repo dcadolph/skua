@@ -39,9 +39,19 @@ struct NoData: View {
     let family: WidgetFamily
     // what names the missing value for the shapes with room to say it.
     var what = "No forecast yet. Open Skua."
+    // hasPlace is false when Skua has nowhere to look yet.
+    var hasPlace = WatchCache.hasPlace || WatchCache.load() != nil
 
     var body: some View {
         switch family {
+        case .accessoryInline where !hasPlace: Text("Open Skua")
+        case .accessoryRectangular where !hasPlace: Text("Open Skua to choose a place").font(.footnote)
+        case .accessoryCorner where !hasPlace: Text("Skua").widgetLabel { Text("Open Skua") }
+        case _ where !hasPlace:
+            ZStack {
+                AccessoryWidgetBackground()
+                Text("Open Skua").font(.system(size: 11, weight: .semibold)).multilineTextAlignment(.center)
+            }
         case .accessoryInline: Text("Skua: \(what.lowercased())")
         case .accessoryRectangular: Text(what).font(.footnote)
         case .accessoryCorner: Text("--").widgetLabel { Text("Skua") }

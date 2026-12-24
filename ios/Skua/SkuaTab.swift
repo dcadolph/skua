@@ -50,7 +50,7 @@ struct SkuaTab: View {
                             SkyBand(scene: band, bleed: bandBleed, gap: 16)
                         }
                     }
-                bubble
+                PlaceGate(brief: true) { bubble }
                 personality
                 stolenGoods
                 statistics

@@ -72,6 +72,11 @@ struct WidgetSpot {
     let lon: Double
     // forecast is the forecast, nil when it could not be fetched.
     let forecast: Forecast?
+    // hasPlace is false when Skua has nowhere to look yet.
+    var hasPlace = true
+
+    // nowhere is the spot before there is any place.
+    static let nowhere = WidgetSpot(name: "", here: true, lat: 0, lon: 0, forecast: nil, hasPlace: false)
 
     // zone is the place's time zone: the phone's own for its location, and
     // the one the forecast implies for a saved place.
@@ -86,11 +91,12 @@ struct WidgetSpot {
     }
 
     // load resolves a choice and fetches its forecast, with the air quality
-    // read when extras is set, for a design that shows it.
+    // read when extras is set, for a design that shows it. With no place it
+    // fetches nothing.
     static func load(_ choice: WidgetPlaceChoice, extras: Bool = false) async -> WidgetSpot {
         let last = SharedStore.lastLocation()
-        let p = WidgetPlaces.resolve(choice, live: liveLocation(), fix: WidgetPlaces.fix(),
-                                     last: (last.lat, last.lon, last.name))
+        guard let p = WidgetPlaces.resolve(choice, live: liveLocation(), fix: WidgetPlaces.fix(),
+                                           last: last.map { ($0.lat, $0.lon, $0.name) }) else { return .nowhere }
         async let got = try? WeatherKitProvider.forecastWithFallback(lat: p.lat, lon: p.lon)
         let air = extras ? try? await SkuaClient.shared.airQuality(lat: p.lat, lon: p.lon) : nil
         let fc = await got.map { AirReads.attach($0, air: air) }

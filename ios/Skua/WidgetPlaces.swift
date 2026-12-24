@@ -91,19 +91,21 @@ enum WidgetPlaces {
 
     // watched is the place alerts are for: the phone's own location once it is
     // known, so looking up another city never moves them there, and otherwise
-    // the place the app last showed.
-    static func watched(fix: SharedPlace?, last: (lat: Double, lon: Double, name: String, fix: Bool)) -> ResolvedPlace {
-        if last.fix { return ResolvedPlace(name: last.name, lat: last.lat, lon: last.lon, here: true) }
+    // the place the app last showed. It is nil with neither, and then there is
+    // nothing to check.
+    static func watched(fix: SharedPlace?, last: (lat: Double, lon: Double, name: String, fix: Bool)?) -> ResolvedPlace? {
+        if let last, last.fix { return ResolvedPlace(name: last.name, lat: last.lat, lon: last.lon, here: true) }
         if let fix { return ResolvedPlace(name: fix.name, lat: fix.lat, lon: fix.lon, here: true) }
-        return ResolvedPlace(name: last.name, lat: last.lat, lon: last.lon, here: false)
+        return last.map { ResolvedPlace(name: $0.name, lat: $0.lat, lon: $0.lon, here: false) }
     }
 
     // resolve picks where a widget's forecast is for. A saved place is
     // itself. The phone's own location is, in order: where the system says
     // the phone is now, named after the last fix when it is near it; the
-    // last fix the app recorded; and the place the app last showed.
+    // last fix the app recorded; and the place the app last showed. It is nil
+    // when there is none of these.
     static func resolve(_ choice: WidgetPlaceChoice, live: (lat: Double, lon: Double)?, fix: SharedPlace?,
-                        last: (lat: Double, lon: Double, name: String)) -> ResolvedPlace {
+                        last: (lat: Double, lon: Double, name: String)?) -> ResolvedPlace? {
         switch choice {
         case .saved(let p):
             return ResolvedPlace(name: p.name, lat: p.lat, lon: p.lon, here: false)
@@ -113,7 +115,7 @@ enum WidgetPlaces {
                 return ResolvedPlace(name: near ? fix!.name : "My location", lat: live.lat, lon: live.lon, here: true)
             }
             if let fix { return ResolvedPlace(name: fix.name, lat: fix.lat, lon: fix.lon, here: true) }
-            return ResolvedPlace(name: last.name, lat: last.lat, lon: last.lon, here: true)
+            return last.map { ResolvedPlace(name: $0.name, lat: $0.lat, lon: $0.lon, here: true) }
         }
     }
 }

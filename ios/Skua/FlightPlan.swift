@@ -88,6 +88,7 @@ struct FlightPlanCard: View {
                 }
                 .padding(.top, 16)
             }
+            CalendarAsk()
             WeekAhead(forecast: forecast)
         }
         .onAppear { if shotSheet == "moment" { selected = tiles.first } }

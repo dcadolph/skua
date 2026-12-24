@@ -58,6 +58,9 @@ struct MacRootView: View {
     // narrow is whether the detail pane is too tight for the page names, so
     // the switcher shows only icons and the place name keeps its room.
     @State private var narrow = false
+    // hereWanted remembers a tap on Use My Location in the place search, acted
+    // on once the search has closed, since it may raise an alert of its own.
+    @State private var hereWanted = false
     private let controller = MacController.shared
 
     // narrowWidth is the detail width below which the switcher drops its names.
@@ -75,14 +78,22 @@ struct MacRootView: View {
                     $0.size.width < Self.narrowWidth
                 } action: { narrow = $0 }
         }
-        .navigationTitle(store.placeName)
+        .navigationTitle(store.placeName.isEmpty ? "Skua" : store.placeName)
         .navigationSubtitle(subtitle)
         .toolbar { toolbar }
+        .modifier(AskHost(
+            store: store, location: controller.location, alerts: controller.alerts, calendar: controller.calendar,
+            choosePlace: { nav.showPlaces = true }))
         .sheet(isPresented: $nav.showPlaces) {
+            if hereWanted {
+                hereWanted = false
+                controller.showMyLocation()
+            }
+        } content: {
             MacPlaceSheet(places: places) { coord, name in
                 controller.pick(coord, name: name)
             } onMyLocation: {
-                controller.showMyLocation()
+                hereWanted = true
             }
         }
         .sheet(isPresented: $nav.showLayout) {
@@ -173,7 +184,7 @@ struct MacRootView: View {
 
     // skyScene follows the present conditions.
     private var skyScene: SkyScene {
-        guard let c = store.forecast?.current else { return .clearNight }
+        guard let c = store.forecast?.current else { return .clear() }
         return SkyScene.from(condition: c.condition, isDay: c.isDay)
     }
 

@@ -61,8 +61,9 @@ final class WeatherStore: ObservableObject {
     static let staleAfter: TimeInterval = 10 * 60
 
     // coordinate is the location being shown, starting on the last place shown
-    // until a fix arrives.
-    private(set) var coordinate: CLLocationCoordinate2D
+    // until a fix arrives. It is nil until there is a first place, and then
+    // nothing is fetched.
+    @Published private(set) var coordinate: CLLocationCoordinate2D?
     // changes are the moves in today's forecast since yesterday's.
     @Published var changes: [ForecastChange] = []
     // correction is Bonxie's dated note when today's forecast moved since the
@@ -91,10 +92,11 @@ final class WeatherStore: ObservableObject {
 
     // load fetches every panel's data concurrently for the active coordinate. The
     // forecast comes from WeatherKit when it answers and Open-Meteo otherwise, and
-    // the voice is spoken from that same forecast once it lands.
+    // the voice is spoken from that same forecast once it lands. With no place
+    // it fetches nothing.
     func load(level: String, next: CalEvent? = nil) async {
+        guard let place = coordinate else { return }
         failed = false
-        let place = coordinate
         let zone = await placeZone()
         guard isOn(place) else { return }
         PlaceClock.zone = zone
@@ -132,11 +134,11 @@ final class WeatherStore: ObservableObject {
             #if os(iOS)
             let shown = SyncPlace(name: placeName, lat: lat, lon: lon, zone: PlaceClock.zone.identifier, isFix: isDeviceFix)
             if !TestRun.isOn { WatchLink.shared.phoneFetched(got, place: shown) }
-            if isDeviceFix, let plan = RainAlert.update(got, place: placeName) { WatchLink.shared.claim(plan) }
+            await postRain(got)
             await RainActivityController.check(got, place: placeName, fix: isDeviceFix)
             ControlSnapshot.save(.make(got, place: placeName, imperial: imperialUnits(), now: Date()))
             #else
-            if isDeviceFix { RainAlert.update(got, place: placeName) }
+            await postRain(got)
             #endif
         } catch {
             guard isOn(place) else { return }
@@ -164,14 +166,49 @@ final class WeatherStore: ObservableObject {
         wildlifeJSON = sightings
         wildlife = SkuaClient.decodeWildlife(wildlifeJSON)
         await reloadNotes(level: level)
-        guard isOn(place), isDeviceFix || !Notifier.knowsOwnPlace else { return }
-        Notifier.notify(alerts: alerts, place: placeName)
-        Notifier.notifyLightning(lightning, place: placeName)
+        guard isOn(place) else { return }
+        await postWarnings()
+    }
+
+    // postRain schedules the rain alert a forecast calls for, for the device's
+    // own location, and on the phone claims it with the watch.
+    private func postRain(_ fc: Forecast) async {
+        guard isDeviceFix else { return }
+        let name = placeName
+        let allowed = await Permission.alerts() == .allowed
+        let plan = RainAlert.update(fc, place: name, allowed: allowed)
+        #if os(iOS)
+        if let plan { WatchLink.shared.claim(plan) }
+        #endif
+    }
+
+    // postWarnings notifies of the loaded severe alerts and storms, for the
+    // device's own location when that is known.
+    private func postWarnings() async {
+        guard isDeviceFix || !Notifier.knowsOwnPlace else { return }
+        let (warnings, storm, name) = (alerts, lightning, placeName)
+        await Notifier.notify(alerts: warnings, place: name)
+        await Notifier.notifyLightning(storm, place: name)
+    }
+
+    // postAlerts posts whatever the forecast on screen calls for, for someone
+    // who has just turned alerts on.
+    func postAlerts() async {
+        if let forecast { await postRain(forecast) }
+        await postWarnings()
+    }
+
+    // warnedHere reports a severe warning on screen for the device's own
+    // location.
+    var warnedHere: Bool {
+        isDeviceFix && alerts.contains { $0.severity == "Severe" || $0.severity == "Extreme" }
     }
 
     // isOn reports whether the place on screen is still the one a load began
     // for, so a slow answer never lands under another place's name.
-    private func isOn(_ place: CLLocationCoordinate2D) -> Bool { Self.near(place, coordinate) }
+    private func isOn(_ place: CLLocationCoordinate2D) -> Bool {
+        coordinate.map { Self.near(place, $0) } ?? false
+    }
 
     // near reports whether two coordinates share the same weather, a few miles
     // apart at most, as when a phone's fix settles.
@@ -202,10 +239,9 @@ final class WeatherStore: ObservableObject {
     // outranks every voice. It makes no fetch and leaves
     // the voice alone when there is no forecast yet.
     func reloadVoice(level: String, next: CalEvent? = nil, notes: Bool = true) async {
-        guard let forecast else { return }
+        guard let forecast, let place = coordinate else { return }
         let ev = Self.voiceEvent(next)
         let client = SkuaClient.shared
-        let place = coordinate
         if notes {
             await reloadNotes(level: level)
         }
@@ -243,8 +279,7 @@ final class WeatherStore: ObservableObject {
     // reloadNotes rereads Bonxie's field notes from the shown forecast, history,
     // and wildlife, then the notes for upcoming outdoor events. It makes no fetch.
     func reloadNotes(level: String) async {
-        guard let forecast else { return }
-        let place = coordinate
+        guard let forecast, let place = coordinate else { return }
         let notes = (try? await SkuaClient.shared.fieldNotesJSON(
             forecast: forecast, history: history, wildlife: wildlifeJSON, level: level)) ?? "[]"
         guard isOn(place) else { return }
@@ -258,7 +293,7 @@ final class WeatherStore: ObservableObject {
     // already written. It makes no fetch, and no call at all when no note is
     // about wildlife.
     func reloadEventNotes() async {
-        guard let forecast, let last = forecast.hourly.last?.time,
+        guard let forecast, let place = coordinate, let last = forecast.hourly.last?.time,
             fieldNotes.contains(where: { $0.group != nil })
         else {
             eventNotes = [:]
@@ -266,7 +301,6 @@ final class WeatherStore: ObservableObject {
         }
         let now = Date()
         let reach = last.addingTimeInterval(3600)
-        let place = coordinate
         let client = SkuaClient.shared
         let (events, plans) = outings()
         var found: [String: [FieldNote]] = [:]
@@ -349,12 +383,12 @@ final class WeatherStore: ObservableObject {
     }
 
     // init starts on the last place shown, so a relaunch opens where it left
-    // off rather than on a default city.
+    // off, and on no place at all the first time.
     init() {
         let last = SharedStore.lastLocation()
-        coordinate = CLLocationCoordinate2D(latitude: last.lat, longitude: last.lon)
-        placeName = last.name
-        isDeviceFix = last.fix
+        coordinate = last.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
+        placeName = last?.name ?? ""
+        isDeviceFix = last?.fix ?? false
         #if DEBUG && os(iOS)
         // A capture given -SkuaShotLat and -SkuaShotLon shows that place as
         // the phone's own location, named by -SkuaShotName.
@@ -383,8 +417,8 @@ final class WeatherStore: ObservableObject {
     // isShowing reports whether a saved place is the one on screen. It
     // compares coordinates, so two places with the same name stay apart.
     func isShowing(_ p: SavedPlace) -> Bool {
-        !isDeviceFix && abs(coordinate.latitude - p.lat) < 0.0001
-            && abs(coordinate.longitude - p.lon) < 0.0001
+        guard !isDeviceFix, let coordinate else { return false }
+        return abs(coordinate.latitude - p.lat) < 0.0001 && abs(coordinate.longitude - p.lon) < 0.0001
     }
 
     // useFix switches to the GPS fix right away, labeled "My location", so a load
@@ -397,7 +431,7 @@ final class WeatherStore: ObservableObject {
     // "My location" when the geocoder has nothing or the place has changed since.
     func nameFix(_ coord: CLLocationCoordinate2D) async {
         guard let city = await cityName(for: coord) else { return }
-        guard isDeviceFix, coordinate.latitude == coord.latitude,
+        guard isDeviceFix, let coordinate, coordinate.latitude == coord.latitude,
             coordinate.longitude == coord.longitude
         else { return }
         use(coord, name: city, deviceFix: true)
@@ -411,7 +445,7 @@ final class WeatherStore: ObservableObject {
     // a recording by a set shift runs in a zone picked to cancel the shift, so
     // it gets the device's zone too.
     private func placeZone() async -> TimeZone {
-        if isDeviceFix { return .current }
+        guard !isDeviceFix, let coordinate else { return .current }
         #if DEBUG
         if FixtureReplay.isOn, FixtureReplay.shift != nil { return .current }
         #endif
@@ -433,49 +467,4 @@ final class WeatherStore: ObservableObject {
         let marks = try? await CLGeocoder().reverseGeocodeLocation(loc)
         return marks?.first?.locality
     }
-}
-
-// LocationProvider asks for the device position once and republishes it.
-final class LocationProvider: NSObject, ObservableObject, CLLocationManagerDelegate {
-    // fix is the resolved device coordinate, nil until located.
-    @Published var fix: CLLocationCoordinate2D?
-
-    private let manager = CLLocationManager()
-
-    override init() {
-        super.init()
-        manager.delegate = self
-        manager.desiredAccuracy = kCLLocationAccuracyKilometer
-    }
-
-    // request asks for permission and a single position. A position the
-    // system already holds from the last half hour is published at once, since
-    // a fresh fix on a Mac can take minutes.
-    func request() {
-        manager.requestWhenInUseAuthorization()
-        if let known = manager.location, -known.timestamp.timeIntervalSinceNow < 30 * 60 {
-            fix = known.coordinate
-        }
-        manager.requestLocation()
-    }
-
-    // locationManagerDidChangeAuthorization retries once permission lands.
-    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
-        switch manager.authorizationStatus {
-        case .notDetermined, .denied, .restricted:
-            break
-        default:
-            manager.requestLocation()
-        }
-    }
-
-    // locationManager did update publishes the first fix.
-    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        if let loc = locations.first {
-            DispatchQueue.main.async { self.fix = loc.coordinate }
-        }
-    }
-
-    // locationManager failure is quietly ignored, and the last place shown stands.
-    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
 }

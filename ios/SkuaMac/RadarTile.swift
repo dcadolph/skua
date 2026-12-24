@@ -27,10 +27,10 @@ struct RadarTile: View {
                     .resizable()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            if hovering {
+            if hovering, let at = store.coordinate {
                 RadarMapView(
                     host: radar.host, frames: radar.frames, tileColor: "2/1_1",
-                    center: store.coordinate, playing: true, recenterToken: 0, frameIndex: $frame)
+                    center: at, playing: true, recenterToken: 0, frameIndex: $frame)
                     .allowsHitTesting(false)
             }
             LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .center)
@@ -78,10 +78,10 @@ struct RadarTile: View {
         .task(id: stillKey) {
             // A short wait lets a window resize settle before rendering.
             try? await Task.sleep(for: .milliseconds(300))
-            guard !Task.isCancelled, radar.frames.indices.contains(latest) else { return }
+            guard !Task.isCancelled, radar.frames.indices.contains(latest), let at = store.coordinate else { return }
             let image = await RadarStill.render(
                 host: radar.host, path: radar.frames[latest].path,
-                center: store.coordinate, size: size)
+                center: at, size: size)
             if !Task.isCancelled, let image { still = image }
         }
         .help("Open the full radar")
@@ -97,7 +97,7 @@ struct RadarTile: View {
     // another place, or a new card size.
     private var stillKey: String {
         let path = radar.frames.indices.contains(latest) ? radar.frames[latest].path : ""
-        let c = store.coordinate
-        return "\(path)|\(c.latitude)|\(c.longitude)|\(Int(size.width))x\(Int(size.height))"
+        let at = store.coordinate.map { "\($0.latitude)|\($0.longitude)" } ?? ""
+        return "\(path)|\(at)|\(Int(size.width))x\(Int(size.height))"
     }
 }

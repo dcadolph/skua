@@ -1,0 +1,191 @@
+import CoreLocation
+import XCTest
+
+@testable import Skua
+
+// FakePosition is a location service the tests drive.
+@MainActor
+private final class FakePosition: PositionSource {
+    var permission: Permission
+    var recent: CLLocationCoordinate2D?
+    var onPermission: (() -> Void)?
+    var onPosition: ((CLLocationCoordinate2D?) -> Void)?
+    // asks counts the times the system's question was raised.
+    private(set) var asks = 0
+    // locates counts the positions requested.
+    private(set) var locates = 0
+
+    init(_ permission: Permission) { self.permission = permission }
+
+    func ask() { asks += 1 }
+    func locate() { locates += 1 }
+
+    // answer gives the system's answer.
+    func answer(_ p: Permission) {
+        permission = p
+        onPermission?()
+    }
+}
+
+// FirstLaunchTests checks Skua asks for one thing at a time and respects a no.
+@MainActor
+final class FirstLaunchTests: XCTestCase {
+    private let here = CLLocationCoordinate2D(latitude: 44.05, longitude: -123.09)
+
+    // facts is a fresh install, changed by edit.
+    private func facts(_ edit: (inout AskFacts) -> Void = { _ in }) -> AskFacts {
+        var f = AskFacts(hasPlace: false, hasForecast: false, location: .notAsked, finding: .idle, alerts: .notAsked,
+                         calendar: .notAsked, alertsSkipped: false, calendarSkipped: false)
+        edit(&f)
+        return f
+    }
+
+    // shown is an install with a place and its forecast on screen.
+    private func shown(_ edit: (inout AskFacts) -> Void = { _ in }) -> AskFacts {
+        facts {
+            $0.hasPlace = true
+            $0.hasForecast = true
+            $0.location = .allowed
+            edit(&$0)
+        }
+    }
+
+    // testAsks checks every step's one ask.
+    func testAsks() {
+        let cases: [(String, AskFacts, Ask?)] = [
+            ("fresh install", facts(), .place(.ask)),
+            ("fresh install, alerts not read", facts { $0.alerts = nil }, .place(.ask)),
+            ("location refused, no place", facts { $0.location = .refused }, .place(.off)),
+            ("allowed, looking", facts { $0.location = .allowed; $0.finding = .looking }, nil),
+            ("allowed, lost", facts { $0.location = .allowed; $0.finding = .lost }, .place(.lost)),
+            ("place found, no forecast yet", shown { $0.hasForecast = false }, nil),
+            ("forecast shown, alerts not read", shown { $0.alerts = nil }, nil),
+            ("forecast shown", shown(), .alerts),
+            ("alerts allowed", shown { $0.alerts = .allowed }, .calendar),
+            ("alerts refused", shown { $0.alerts = .refused }, .calendar),
+            ("alerts skipped", shown { $0.alertsSkipped = true }, .calendar),
+            ("calendar allowed", shown { $0.alerts = .allowed; $0.calendar = .allowed }, nil),
+            ("calendar refused", shown { $0.alerts = .refused; $0.calendar = .refused }, nil),
+            ("both skipped", shown { $0.alertsSkipped = true; $0.calendarSkipped = true }, nil),
+            ("location refused, place chosen", shown { $0.location = .refused }, .calendar),
+            ("place chosen, location never asked", shown { $0.location = .notAsked }, .calendar),
+            ("a place, then lost", shown { $0.finding = .lost; $0.alerts = .allowed; $0.calendar = .allowed }, nil),
+        ]
+        for (name, f, want) in cases { XCTAssertEqual(f.ask, want, name) }
+    }
+
+    // testLaunchAsksNothing checks starting up never raises the system's
+    // question, and a tap does.
+    func testLaunchAsksNothing() {
+        let source = FakePosition(.notAsked)
+        let p = LocationProvider(source: source)
+        p.start(hasPlace: false)
+        XCTAssertEqual(source.asks, 0)
+        XCTAssertEqual(source.locates, 0)
+        p.requestQuietly()
+        XCTAssertEqual(source.asks, 0)
+        p.request()
+        XCTAssertEqual(source.asks, 1)
+        XCTAssertEqual(source.locates, 0)
+        source.answer(.allowed)
+        XCTAssertEqual(source.locates, 1)
+        XCTAssertTrue(p.isLooking)
+        source.onPosition?(here)
+        XCTAssertEqual(p.fix?.latitude, here.latitude)
+        XCTAssertEqual(p.finding, .idle)
+    }
+
+    // testRefused checks a no is shown, and a later tap on My location says so.
+    func testRefused() {
+        let source = FakePosition(.notAsked)
+        let p = LocationProvider(source: source)
+        p.start(hasPlace: false)
+        p.request()
+        source.answer(.refused)
+        XCTAssertEqual(p.permission, .refused)
+        XCTAssertFalse(p.offShown)
+        p.requestQuietly()
+        XCTAssertFalse(p.offShown)
+        p.request()
+        XCTAssertTrue(p.offShown)
+        XCTAssertEqual(source.asks, 1)
+        // Location turned on later in Settings, with still no place.
+        source.answer(.allowed)
+        XCTAssertEqual(source.locates, 1)
+    }
+
+    // testLatePosition checks no position in time says so, and one that comes
+    // later still wins.
+    func testLatePosition() async {
+        let source = FakePosition(.allowed)
+        let p = LocationProvider(source: source, patience: .milliseconds(50))
+        p.start(hasPlace: false)
+        XCTAssertEqual(p.finding, .looking)
+        for _ in 0..<200 where p.finding != .lost { try? await Task.sleep(for: .milliseconds(25)) }
+        XCTAssertEqual(p.finding, .lost)
+        XCTAssertNil(p.fix)
+        source.onPosition?(here)
+        XCTAssertEqual(p.finding, .idle)
+        XCTAssertEqual(p.fix?.latitude, here.latitude)
+    }
+
+    // testLateAfterChoice checks a position that arrives after a place was
+    // picked changes nothing.
+    func testLateAfterChoice() {
+        let source = FakePosition(.allowed)
+        let p = LocationProvider(source: source)
+        p.start(hasPlace: false)
+        p.placeChosen()
+        source.onPosition?(here)
+        XCTAssertNil(p.fix)
+        XCTAssertEqual(p.finding, .idle)
+    }
+
+    // testFailure checks a failed request says so at once, and trying again
+    // looks again.
+    func testFailure() {
+        let source = FakePosition(.allowed)
+        let p = LocationProvider(source: source)
+        p.start(hasPlace: false)
+        source.onPosition?(nil)
+        XCTAssertEqual(p.finding, .lost)
+        p.request()
+        XCTAssertEqual(p.finding, .looking)
+        XCTAssertEqual(source.locates, 2)
+    }
+
+    // testSwitches checks a switch shows On only when the setting and the
+    // system agree.
+    func testSwitches() {
+        XCTAssertTrue(AlertSwitch.shown(stored: true, needs: [.allowed]))
+        XCTAssertTrue(AlertSwitch.shown(stored: true, needs: [.allowed, .allowed]))
+        XCTAssertFalse(AlertSwitch.shown(stored: false, needs: [.allowed]))
+        XCTAssertFalse(AlertSwitch.shown(stored: true, needs: [.refused]))
+        XCTAssertFalse(AlertSwitch.shown(stored: true, needs: [.notAsked]))
+        XCTAssertFalse(AlertSwitch.shown(stored: true, needs: [nil]))
+        XCTAssertFalse(AlertSwitch.shown(stored: true, needs: [.allowed, .refused]))
+    }
+
+    // testAlertsAccess checks reading the answer never asks.
+    func testAlertsAccess() async {
+        var asks = 0
+        let a = AlertsAccess(read: { .notAsked }, prompt: { asks += 1; return .refused })
+        XCTAssertNil(a.permission)
+        await a.refresh()
+        XCTAssertEqual(a.permission, .notAsked)
+        XCTAssertEqual(asks, 0)
+        await a.ask()
+        XCTAssertEqual(a.permission, .refused)
+        XCTAssertEqual(asks, 1)
+    }
+
+    // testNoPlace checks no place means no alert check, and a widget or
+    // control with no place shows its words and no number.
+    func testNoPlace() {
+        XCTAssertNil(WidgetPlaces.watched(fix: nil, last: nil))
+        XCTAssertNil(WidgetPlaces.resolve(.here, live: nil, fix: nil, last: nil))
+        let label = ControlSnapshot.label(nil, now: Date(), hasPlace: false)
+        XCTAssertEqual(label.title, "Open Skua")
+        XCTAssertEqual(label.subtitle, "to choose a place")
+    }
+}

@@ -1,5 +1,19 @@
 import Foundation
 
+// CaptureRun marks a debug run launched to take pictures, which raises no
+// questions and shows none of Skua's own.
+enum CaptureRun {
+    // isOn reports whether this launch is a capture.
+    static let isOn: Bool = {
+        #if DEBUG
+        let flags: Set = ["-SkuaQuiet", "-SkuaShotFixture", "-SkuaSnapshot", "-SkuaWindowShot", "-SkuaRainScan"]
+        return !flags.isDisjoint(with: ProcessInfo.processInfo.arguments)
+        #else
+        return false
+        #endif
+    }()
+}
+
 // SharedStore is the App Group defaults the app and its widgets both read, so a
 // widget shows the same place and backend the app last used.
 enum SharedStore {
@@ -22,13 +36,14 @@ enum SharedStore {
     }
 
     // lastLocation reads the last shown place and whether it was the GPS fix,
-    // defaulting to Austin when unset.
-    static func lastLocation() -> (lat: Double, lon: Double, name: String, fix: Bool) {
+    // nil when no place was ever shown. A debug capture with none gets Austin.
+    static func lastLocation() -> (lat: Double, lon: Double, name: String, fix: Bool)? {
         let d = defaults
-        let lat = d.double(forKey: "skua.lastLat")
-        let lon = d.double(forKey: "skua.lastLon")
-        if lat == 0 && lon == 0 { return (30.27, -97.74, "Austin", false) }
-        return (lat, lon, d.string(forKey: "skua.lastName") ?? "Weather", d.bool(forKey: "skua.lastFix"))
+        guard d.object(forKey: "skua.lastLat") != nil, d.object(forKey: "skua.lastLon") != nil else {
+            return CaptureRun.isOn ? (30.27, -97.74, "Austin", false) : nil
+        }
+        return (d.double(forKey: "skua.lastLat"), d.double(forKey: "skua.lastLon"),
+                d.string(forKey: "skua.lastName") ?? "Weather", d.bool(forKey: "skua.lastFix"))
     }
 
     // shareUnits copies the phone's units setting to the App Group, where

@@ -253,7 +253,7 @@ struct PhoneDesignView: View {
         let _ = PlaceClock.zone = entry.spot.zone
         DesignWidgetFace(design: entry.design, fc: entry.spot.forecast, place: entry.spot.name,
                          here: entry.spot.here, date: entry.date, size: PhoneWidgetSize(family),
-                         look: GaugeLook.widget(mode))
+                         look: GaugeLook.widget(mode), hasPlace: entry.spot.hasPlace)
             .widgetURL(entry.spot.link)
             .skuaBackground(family)
     }

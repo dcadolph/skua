@@ -25,6 +25,7 @@ struct PlacesPane: View {
     @ObservedObject private var places = MacController.shared.places
     @ObservedObject private var glances = MacController.shared.glances
     @ObservedObject private var calendar = MacController.shared.calendar
+    @ObservedObject private var location = MacController.shared.location
 
     var body: some View {
         ScrollView {
@@ -33,6 +34,7 @@ struct PlacesPane: View {
                     .padding(.bottom, 4)
                 PlaceRow(
                     name: "My Location", mine: true, glance: hereGlance,
+                    waits: location.permission == .allowed && location.finding != .lost,
                     active: store.isDeviceFix)
                     .onTapGesture { selection = .here }
                 ForEach(places.places) { p in
@@ -116,6 +118,9 @@ struct PlaceRow: View {
     var mine = false
     // glance is the place's weather, nil until it arrives.
     let glance: PlaceGlance?
+    // waits reports whether missing weather is on its way, so a row with none
+    // coming shows no spinner.
+    var waits = true
     // active reports whether the place is the one on screen.
     let active: Bool
 
@@ -154,7 +159,7 @@ struct PlaceRow: View {
                             .monospacedDigit()
                     }
                 }
-            } else {
+            } else if waits {
                 ProgressView()
                     .controlSize(.small)
             }
@@ -205,7 +210,7 @@ struct ComingUp: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SidebarHeader(title: "Coming up · \(placeName)")
+            SidebarHeader(title: placeName.isEmpty ? "Coming up" : "Coming up · \(placeName)")
                 .padding(.bottom, 6)
             ForEach(dates, id: \.self) { day in
                 dayBlock(day)
