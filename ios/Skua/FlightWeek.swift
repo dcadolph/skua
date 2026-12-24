@@ -350,7 +350,7 @@ struct WeekAhead: View {
             }
             .padding(.top, 6)
             .onAppear { if shotSheet == "day" { selected = days.first } }
-            .sheet(item: $selected) { dp in DayPlanSheet(day: dp, forecast: forecast) }
+            .sheet(item: $selected) { dp in DayPlanSheet(day: dp, forecast: forecast).holdsAlerts() }
         }
     }
 

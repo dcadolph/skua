@@ -128,6 +128,7 @@ final class LocationProvider: ObservableObject {
     // system's question the first time, and says so when location is off. With
     // a place on screen, it also says so when no position comes.
     func request(hasPlace: Bool) {
+        lostShown = false
         switch permission {
         case .notAsked:
             wanted = true
@@ -162,6 +163,7 @@ final class LocationProvider: ObservableObject {
         waiting?.cancel()
         tells = false
         lostShown = false
+        offShown = false
         finding = .idle
     }
 
@@ -180,6 +182,7 @@ final class LocationProvider: ObservableObject {
         guard now != permission else { return }
         permission = now
         if now == .allowed {
+            offShown = false
             if wanted { locate() }
         } else {
             settle()

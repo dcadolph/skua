@@ -42,6 +42,7 @@ struct PlansCard: View {
         }
         .sheet(isPresented: $showAdd) {
             PlanAddSheet(plans: plans, places: places)
+                .holdsAlerts()
         }
         .task(id: plans.plans) {
             for plan in plans.plans where scouts[plan.id] == nil {

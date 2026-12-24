@@ -92,15 +92,19 @@ struct FlightPlanCard: View {
             WeekAhead(forecast: forecast)
         }
         .onAppear { if shotSheet == "moment" { selected = tiles.first } }
-        .sheet(item: $selected) { t in
-            switch t {
-            case .moment(let w):
-                FlightMomentSheet(moment: w, forecast: forecast)
-            case .plan(let p, let v):
-                PlanMomentSheet(plan: p, verdict: v, forecast: forecast, notes: notes[t.id] ?? [], placeName: placeName)
-            case .event(let e, let v):
-                EventMomentSheet(event: e, verdict: v, forecast: forecast, notes: notes[t.id] ?? [], placeName: placeName)
-            }
+        .sheet(item: $selected) { sheet($0).holdsAlerts() }
+    }
+
+    // sheet is the detail behind a tile.
+    @ViewBuilder
+    private func sheet(_ t: FlightTile) -> some View {
+        switch t {
+        case .moment(let w):
+            FlightMomentSheet(moment: w, forecast: forecast)
+        case .plan(let p, let v):
+            PlanMomentSheet(plan: p, verdict: v, forecast: forecast, notes: notes[t.id] ?? [], placeName: placeName)
+        case .event(let e, let v):
+            EventMomentSheet(event: e, verdict: v, forecast: forecast, notes: notes[t.id] ?? [], placeName: placeName)
         }
     }
 

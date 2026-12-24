@@ -60,9 +60,45 @@ enum SystemSettings {
     }
 }
 
+// OpenSheets counts the sheets on screen, so an alert from the page under them
+// waits. Raised at once, it would close the sheet and whatever was typed there.
+@MainActor
+final class OpenSheets: ObservableObject {
+    // shared counts the app's own sheets.
+    static let shared = OpenSheets()
+    // open holds a mark for each sheet on screen.
+    @Published private var open: Set<UUID> = []
+
+    // add marks a sheet as open.
+    func add(_ id: UUID) { open.insert(id) }
+
+    // remove clears a sheet's mark once it has closed.
+    func remove(_ id: UUID) { open.remove(id) }
+
+    // shows reports whether a raised alert may show now.
+    func shows(_ raised: Bool) -> Bool { raised && open.isEmpty }
+}
+
+// HoldsAlerts marks its content as an open sheet for as long as it is on screen.
+private struct HoldsAlerts: ViewModifier {
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { OpenSheets.shared.add(id) }
+            .onDisappear { OpenSheets.shared.remove(id) }
+    }
+}
+
+extension View {
+    // holdsAlerts goes on the content of every sheet, so the page's alerts wait
+    // until it closes.
+    func holdsAlerts() -> some View { modifier(HoldsAlerts()) }
+}
+
 // AskHost works out the one ask to show and hands it to the pages inside it.
 // It also raises the alerts that say location is off, or that a tapped search
-// for the device found nothing.
+// for the device found nothing, each once no sheet is open.
 struct AskHost: ViewModifier {
     @ObservedObject var store: WeatherStore
     @ObservedObject var location: LocationProvider
@@ -70,24 +106,31 @@ struct AskHost: ViewModifier {
     @ObservedObject var calendar: CalendarStore
     // choosePlace opens the place search.
     let choosePlace: () -> Void
+    // sheets knows whether a sheet is open.
+    @ObservedObject var sheets = OpenSheets.shared
     @AppStorage(AskFacts.alertsSkippedKey) private var alertsSkipped = false
     @AppStorage(AskFacts.calendarSkippedKey) private var calendarSkipped = false
 
     func body(content: Content) -> some View {
         content
             .environment(\.asks, AskBoard(ask: ask, act: act))
-            .alert(PlaceCard.off.title, isPresented: $location.offShown) {
+            .alert(PlaceCard.off.title, isPresented: waiting($location.offShown)) {
                 Button(AskAction.openLocationSettings.label) { SystemSettings.location.open() }
                 Button("Cancel", role: .cancel) {}
             } message: {
                 Text(PlaceCard.off.text)
             }
-            .alert(PlaceCard.lost.title, isPresented: $location.lostShown) {
+            .alert(PlaceCard.lost.title, isPresented: waiting($location.lostShown)) {
                 Button(AskAction.tryAgain.label) { locate() }
                 Button("OK", role: .cancel) { location.placeChosen() }
             } message: {
                 Text("Still showing \(store.placeName).")
             }
+    }
+
+    // waiting is a raised alert that holds until no sheet is open.
+    private func waiting(_ raised: Binding<Bool>) -> Binding<Bool> {
+        Binding { sheets.shows(raised.wrappedValue) } set: { raised.wrappedValue = $0 }
     }
 
     // locate looks for the device because the person asked.

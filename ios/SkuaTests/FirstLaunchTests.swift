@@ -264,6 +264,47 @@ final class FirstLaunchTests: XCTestCase {
         XCTAssertNil(p.fix)
     }
 
+    // testAlertWaitsForSheets checks an alert raised under an open sheet shows
+    // once the last one closes, and not if a place was picked, a position came,
+    // or location was turned on meanwhile.
+    func testAlertWaitsForSheets() async {
+        let (first, second) = (UUID(), UUID())
+        for ending in ["nothing", "picked", "found", "retried"] {
+            let source = FakePosition(.allowed)
+            let p = tapped(source)
+            let sheets = OpenSheets()
+            sheets.add(first)
+            sheets.add(second)
+            source.onPosition?(nil)
+            await lost(p)
+            XCTAssertTrue(p.lostShown, ending)
+            XCTAssertFalse(sheets.shows(p.lostShown), ending)
+            switch ending {
+            case "picked": p.placeChosen()
+            case "found": source.onPosition?(here)
+            case "retried": p.request(hasPlace: true)
+            default: break
+            }
+            sheets.remove(first)
+            XCTAssertFalse(sheets.shows(p.lostShown), ending)
+            sheets.remove(second)
+            XCTAssertEqual(sheets.shows(p.lostShown), ending == "nothing", ending)
+        }
+        for allowed in [false, true] {
+            let source = FakePosition(.refused)
+            let p = tapped(source)
+            let sheets = OpenSheets()
+            sheets.add(first)
+            XCTAssertTrue(p.offShown)
+            XCTAssertFalse(sheets.shows(p.offShown))
+            if allowed { source.answer(.allowed) } else { p.placeChosen() }
+            XCTAssertFalse(p.offShown)
+            p.request(hasPlace: true)
+            sheets.remove(first)
+            XCTAssertEqual(sheets.shows(p.offShown), !allowed)
+        }
+    }
+
     // testCountdownSwitch checks the Rain countdown reads On only when nothing
     // blocks it, names the location first, and keeps the stored setting.
     func testCountdownSwitch() {

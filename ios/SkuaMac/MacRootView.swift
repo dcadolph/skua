@@ -95,10 +95,12 @@ struct MacRootView: View {
             } onMyLocation: {
                 hereWanted = true
             }
+            .holdsAlerts()
         }
         .sheet(isPresented: $nav.showLayout) {
             LayoutSheet(layout: controller.layout)
                 .frame(minWidth: 520, minHeight: 620)
+                .holdsAlerts()
         }
         .preferredColorScheme(Theme.pageScheme)
         .onChange(of: level) { _ in

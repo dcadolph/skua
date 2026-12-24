@@ -15,6 +15,17 @@ final class WalkTests: XCTestCase {
     private static let alertsTitle = "Want a heads-up?"
     private static let calendarTitle = "Put your own day in here"
 
+    // plansLayout is a saved layout of the Plans card alone, as the launch
+    // arguments spell stored data.
+    private static let plansLayout: String = {
+        let id = "7B1D2C54-6E0F-4B53-9C1A-2F8E5D3A9B10"
+        let json = """
+            {"active":"\(id)","layouts":[{"id":"\(id)","name":"Plans","components":\
+            [{"id":"\(id)","kind":"plans","on":true,"config":{}}]}]}
+            """
+        return "<" + json.utf8.map { String(format: "%02x", $0) }.joined() + ">"
+    }()
+
     // largest starts the app at the largest text size.
     private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
 
@@ -151,9 +162,87 @@ final class WalkTests: XCTestCase {
         XCTAssertFalse(alert.waitForExistence(timeout: 20), "a launch raised the alert")
     }
 
+    // testLostUnderSheet fails a search while each kind of sheet is open, and
+    // checks the alert waits for the sheet to close, never shows once a place
+    // was picked, and never blocks the next one.
+    func testLostUnderSheet() {
+        launch()
+        tap("Use my location")
+        answer("Allow While Using App")
+        see(Self.lostTitle, within: 40)
+        chooseEugene()
+        gone(Self.lostTitle)
+        let alert = app.alerts[Self.lostTitle]
+
+        tap("My location")
+        openSettings()
+        XCTAssertFalse(alert.waitForExistence(timeout: 18), "the alert came over Settings")
+        shoot("sheet-1-settings")
+        tap("Done")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert was lost under Settings")
+        shoot("sheet-2-after-settings")
+        alert.buttons["OK"].tap()
+
+        app.swipeUp()
+        app.swipeDown()
+        let tile = app.buttons.matching(NSPredicate(format: "label CONTAINS[c] 'rain' OR label CONTAINS[c] 'window'")).firstMatch
+        XCTAssertTrue(tile.waitForExistence(timeout: 20), "no flight plan tile")
+        tap("My location")
+        tile.tap()
+        XCTAssertTrue(app.buttons["Done"].waitForExistence(timeout: 5), "no tile sheet")
+        XCTAssertFalse(alert.waitForExistence(timeout: 18), "the alert came over the tile's sheet")
+        tap("Done")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert was lost under the tile's sheet")
+        alert.buttons["OK"].tap()
+
+        tap("My location")
+        app.buttons.matching(identifier: "magnifyingglass").firstMatch.tap()
+        let field = app.searchFields.firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 10))
+        field.tap()
+        field.typeText("Eugene")
+        XCTAssertFalse(alert.waitForExistence(timeout: 18), "the alert came over the search")
+        XCTAssertEqual(field.value as? String, "Eugene", "the search lost its words")
+        shoot("sheet-3-search")
+        // The page behind the search has a chip that says Eugene alone.
+        let found = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Eugene,'")).firstMatch
+        for _ in 0..<4 where !(found.exists && found.isHittable) {
+            field.typeText(XCUIKeyboardKey.delete.rawValue)
+            field.typeText("e")
+            _ = found.waitForExistence(timeout: 5)
+        }
+        found.tap()
+        XCTAssertTrue(field.waitForNonExistence(timeout: 10), "the search stayed open")
+        XCTAssertFalse(alert.waitForExistence(timeout: 5), "the alert showed after a place was picked")
+
+        tap("My location")
+        XCTAssertTrue(alert.waitForExistence(timeout: 30), "an earlier alert blocked the next one")
+        alert.buttons["OK"].tap()
+
+        launch(["-skua.layouts.v5", Self.plansLayout])
+        XCTAssertTrue(app.buttons["Add plan"].waitForExistence(timeout: 30), "no Plans card")
+        tap("My location")
+        app.swipeUp()
+        tap("Add plan")
+        let name = app.textFields.firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5), "no new plan sheet")
+        name.tap()
+        name.typeText("Dawn run")
+        XCTAssertFalse(alert.waitForExistence(timeout: 18), "the alert came over the new plan")
+        XCTAssertEqual(name.value as? String, "Dawn run", "the new plan lost its words")
+        shoot("sheet-4-plan")
+        tap("Cancel")
+        XCTAssertTrue(alert.waitForExistence(timeout: 5), "the alert was lost under the new plan")
+    }
+
     // chooseEugene picks Eugene in the place search from the place card.
     private func chooseEugene() {
         tap("Choose a place")
+        pickEugene()
+    }
+
+    // pickEugene picks Eugene in the open place search.
+    private func pickEugene() {
         let field = app.searchFields.firstMatch
         XCTAssertTrue(field.waitForExistence(timeout: 10))
         field.tap()

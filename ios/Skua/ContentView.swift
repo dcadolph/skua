@@ -97,12 +97,14 @@ struct ContentView: View {
             choosePlace: { showPlaces = true }))
         .sheet(isPresented: $showLayout) {
             LayoutSheet(layout: layout)
+                .holdsAlerts()
         }
         .sheet(isPresented: $showSettings) {
             SettingsSheet(style: style, forecastSource: store.forecast?.source, forecast: store.forecast,
                           placeName: store.placeName, location: location, alerts: alertsAccess, calendar: calendar) {
                 Task { await store.load(level: level, next: calendar.nextEvent) }
             }
+            .holdsAlerts()
         }
         #if DEBUG
         .sheet(isPresented: $showPlanShot) {
@@ -126,6 +128,7 @@ struct ContentView: View {
             } onMyLocation: {
                 hereWanted = true
             }
+            .holdsAlerts()
         }
         .onChange(of: level) { newLevel in
             Haptics.tick()
