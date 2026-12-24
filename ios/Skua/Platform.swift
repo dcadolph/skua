@@ -266,6 +266,12 @@ enum TextLayout {
         self = .across
         #endif
     }
+
+    // chip is the shape behind a few words: a capsule, or at the accessibility
+    // sizes, where the words wrap onto many lines, a rounded rectangle.
+    func chip(radius: CGFloat = 16) -> AnyShape {
+        self == .stacked ? AnyShape(RoundedRectangle(cornerRadius: radius, style: .continuous)) : AnyShape(Capsule())
+    }
 }
 
 // GrownFont sets a point size that grows with the text size and follows the

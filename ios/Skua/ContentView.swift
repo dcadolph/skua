@@ -32,6 +32,8 @@ struct ContentView: View {
     // capture given -SkuaShotBuilder.
     @State private var showBuilder = ContentView.builderShot != nil
     @State private var heroWidth: CGFloat = 320
+    // barHeight is how much of the page's foot the floating tab bar covers.
+    @State private var barHeight: CGFloat = 64
     @State private var scrubHorizontal: Bool?
     @State private var stormComps: [ComponentInstance] = (layoutPresets.first { $0.id == "storm" } ?? layoutPresets[0]).build()
 
@@ -44,7 +46,7 @@ struct ContentView: View {
             }
             TabView(selection: $page) {
                 today.tag(0)
-                RadarPane(store: store, bottomInset: 58).tag(1)
+                RadarPane(store: store, bottomInset: barHeight - 6).tag(1)
                 SkuaTab(store: store, level: $level).tag(2)
             }
             .tabViewStyle(.page(indexDisplayMode: .never))
@@ -54,7 +56,14 @@ struct ContentView: View {
             }
             VStack {
                 Spacer()
-                tabBar
+                TabBar(page: $page) { showPlaces = true }
+                    .background(
+                        GeometryReader { g in
+                            Color.clear
+                                .onAppear { barHeight = g.size.height }
+                                .onChange(of: g.size.height) { barHeight = $0 }
+                        }
+                    )
             }
         }
         .task {
@@ -235,14 +244,14 @@ struct ContentView: View {
                 } else if store.failed {
                     HStack(spacing: 6) {
                         Image(systemName: "wifi.slash")
-                            .font(.system(size: 10, weight: .semibold))
+                            .typeFont(size: 10, relativeTo: .caption, weight: .semibold)
                         Text("Offline, showing the last fetch")
-                            .font(.system(size: 11, weight: .semibold))
+                            .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                     }
                     .foregroundStyle(Theme.muted)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
-                    .background(.ultraThinMaterial, in: Capsule())
+                    .background(.ultraThinMaterial, in: TextLayout(textSize).chip())
                 }
                 PlaceGate { hero }
                 if let fc = store.forecast {
@@ -269,14 +278,14 @@ struct ContentView: View {
                     if smartStormActive {
                         HStack(spacing: 6) {
                             Image(systemName: "cloud.bolt.rain.fill")
-                                .font(.system(size: 11, weight: .semibold))
+                                .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                             Text("Storm layout active")
-                                .font(.system(size: 12, weight: .semibold))
+                                .typeFont(size: 12, relativeTo: .footnote, weight: .semibold)
                         }
                         .foregroundStyle(Theme.isLight ? Theme.pageText : Theme.purple)
                         .padding(.horizontal, 12)
                         .padding(.vertical, 6)
-                        .background(Theme.violet.opacity(0.18), in: Capsule())
+                        .background(Theme.violet.opacity(0.18), in: TextLayout(textSize).chip())
                     }
                     ForEach((smartStormActive ? stormComps : layout.components).filter(\.on)) { comp in
                         CardView(
@@ -290,11 +299,11 @@ struct ContentView: View {
                         Haptics.tick()
                     } label: {
                         Label("Customize layout", systemImage: "slider.horizontal.3")
-                            .font(.system(size: 14, weight: .semibold))
+                            .typeFont(size: 14, relativeTo: .footnote, weight: .semibold)
                             .foregroundStyle(Color.black)
                             .padding(.horizontal, 18)
                             .padding(.vertical, 10)
-                            .background(Theme.accent, in: Capsule())
+                            .background(Theme.accent, in: TextLayout(textSize).chip(radius: 22))
                     }
                     .padding(.top, 6)
                 } else if !store.failed {
@@ -302,7 +311,7 @@ struct ContentView: View {
                 }
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 92)
+            .padding(.bottom, barHeight + 28)
         }
         .refreshable { await store.load(level: level, next: calendar.nextEvent) }
     }
@@ -316,13 +325,6 @@ struct ContentView: View {
                 .ignoresSafeArea(edges: .top)
         }
         .allowsHitTesting(false)
-    }
-
-    // barBackground is the tab bar's backing: frosted glass over the sky, and
-    // solid paper on a light page, where glass over an ink card turns muddy.
-    private var barBackground: AnyShapeStyle {
-        if let light = Theme.active.light { return AnyShapeStyle(light.background) }
-        return AnyShapeStyle(.ultraThinMaterial)
     }
 
     // builderShot is the design or template a debug capture opens the
@@ -367,52 +369,6 @@ struct ContentView: View {
         #endif
     }
 
-    // tabBar is the floating pill navigation with the search well beside it.
-    private var tabBar: some View {
-        HStack(spacing: 10) {
-            HStack(spacing: 2) {
-                tabButton("Forecast", icon: "cloud.sun.fill", tag: 0)
-                tabButton("Radar", icon: "dot.radiowaves.left.and.right", tag: 1)
-                tabButton("Skua", icon: "bird.fill", tag: 2)
-            }
-            .padding(5)
-            .background(barBackground, in: Capsule())
-            .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
-            Button {
-                showPlaces = true
-                Haptics.tick()
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Theme.pageText)
-                    .frame(width: 52, height: 52)
-                    .background(barBackground, in: Circle())
-                    .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
-            }
-        }
-        .environment(\.colorScheme, Theme.pageScheme)
-        .padding(.bottom, 8)
-    }
-
-    // tabButton is one tab in the pill.
-    private func tabButton(_ label: String, icon: String, tag: Int) -> some View {
-        Button {
-            withAnimation(.snappy(duration: 0.25)) { page = tag }
-            Haptics.tick()
-        } label: {
-            VStack(spacing: 3) {
-                Image(systemName: icon)
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(page == tag ? Theme.accent : Theme.pageMuted)
-                Text(label)
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(page == tag ? (Theme.isLight ? Theme.pageText : Theme.accent) : Theme.pageMuted)
-            }
-            .frame(width: 74, height: 46)
-            .background(page == tag ? AnyShapeStyle(Theme.accent.opacity(0.22)) : AnyShapeStyle(.clear), in: Capsule())
-        }
-    }
-
     // locationsBar is the constant row of places, one tap to jump.
     private var locationsBar: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -439,7 +395,7 @@ struct ContentView: View {
                     Haptics.tick()
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
+                        .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                         .foregroundStyle(Theme.muted)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 7)
@@ -474,7 +430,7 @@ struct ContentView: View {
                 Text(name)
                     .accessibilityLabel(seeking ? "\(name), looking" : name)
             }
-                .font(.system(size: 12, weight: .semibold))
+                .typeFont(size: 12, relativeTo: .footnote, weight: .semibold)
                 .padding(.horizontal, 12)
                 .padding(.vertical, 7)
                 .background(
@@ -603,6 +559,97 @@ struct ContentView: View {
     }
 }
 
+// TabBar is the floating pill navigation with the search well beside it. It
+// floats over the page, so its words grow only to xxxLarge, and on a narrow
+// screen stop at the last size that fits.
+struct TabBar: View {
+    @Binding var page: Int
+    // search opens the place search.
+    let search: () -> Void
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    // sizes is the text sizes to try, biggest first: the reader's own, held at
+    // xxxLarge, then each smaller one down to the default.
+    static func sizes(for textSize: DynamicTypeSize) -> [DynamicTypeSize] {
+        let top = min(textSize, .xxxLarge)
+        guard top > .large else { return [.large] }
+        return DynamicTypeSize.allCases.filter { $0 >= .large && $0 <= top }.reversed()
+    }
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach(Self.sizes(for: textSize), id: \.self) { size in
+                bar(size).padding(.horizontal, 8)
+            }
+        }
+        .environment(\.colorScheme, Theme.pageScheme)
+        .padding(.bottom, 8)
+    }
+
+    // backing is the bar's ground: frosted glass over the sky, and solid paper
+    // on a light page, where glass over an ink card turns muddy.
+    private var backing: AnyShapeStyle {
+        if let light = Theme.active.light { return AnyShapeStyle(light.background) }
+        return AnyShapeStyle(.ultraThinMaterial)
+    }
+
+    // bar is the whole bar with its words at one text size.
+    private func bar(_ size: DynamicTypeSize) -> some View {
+        // well is the search circle, which keeps its margin around the symbol.
+        let well = 36 + grownSize(16, relativeTo: .callout, at: size)
+        return HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                tab("Forecast", icon: "cloud.sun.fill", tag: 0)
+                tab("Radar", icon: "dot.radiowaves.left.and.right", tag: 1)
+                tab("Skua", icon: "bird.fill", tag: 2)
+            }
+            .padding(5)
+            .background(backing, in: Capsule())
+            .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
+            Button {
+                search()
+                Haptics.tick()
+            } label: {
+                Image(systemName: "magnifyingglass")
+                    .typeFont(size: 16, relativeTo: .callout, weight: .semibold)
+                    .foregroundStyle(Theme.pageText)
+                    .frame(width: well, height: well)
+                    .background(backing, in: Circle())
+                    .shadow(color: .black.opacity(Theme.isLight ? 0.18 : 0), radius: 8, y: 2)
+            }
+            .accessibilityShowsLargeContentViewer {
+                Label("Search", systemImage: "magnifyingglass")
+            }
+        }
+        .dynamicTypeSize(size)
+    }
+
+    // tab is one tab in the pill.
+    private func tab(_ label: String, icon: String, tag: Int) -> some View {
+        Button {
+            withAnimation(.snappy(duration: 0.25)) { page = tag }
+            Haptics.tick()
+        } label: {
+            VStack(spacing: 3) {
+                Image(systemName: icon)
+                    .typeFont(size: 16, relativeTo: .callout, weight: .semibold)
+                    .foregroundStyle(page == tag ? Theme.accent : Theme.pageMuted)
+                Text(label)
+                    .typeFont(size: 10, relativeTo: .caption, weight: .semibold)
+                    .foregroundStyle(page == tag ? (Theme.isLight ? Theme.pageText : Theme.accent) : Theme.pageMuted)
+                    .fixedSize()
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 3)
+            .frame(minWidth: 74, minHeight: 46)
+            .background(page == tag ? AnyShapeStyle(Theme.accent.opacity(0.22)) : AnyShapeStyle(.clear), in: Capsule())
+        }
+        .accessibilityShowsLargeContentViewer {
+            Label(label, systemImage: icon)
+        }
+    }
+}
+
 // PhoneHourStrip is the hourly row under the phone's hero: now, then the next
 // 23 hours, about seven at a time. It follows the hero's scrubber, and a tap
 // pins an hour in the hero until Now is tapped.
@@ -615,12 +662,13 @@ struct PhoneHourStrip: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 0) {
                     Button { pick(nil) } label: {
-                        HourColumn.now(forecast).frame(width: 52)
+                        HourColumn.now(forecast).grownWidth(52, relativeTo: .caption)
                     }
                     .id(-1)
                     ForEach(forecast.upcomingHours(), id: \.self) { i in
                         Button { pick(i) } label: {
-                            HourColumn.hour(forecast, i, selected: scrub == i).frame(width: 52)
+                            HourColumn.hour(forecast, i, selected: scrub == i)
+                                .grownWidth(52, relativeTo: .caption)
                         }
                         .id(i)
                     }

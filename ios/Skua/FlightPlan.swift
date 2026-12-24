@@ -470,15 +470,13 @@ private struct SheetButtonFace: ViewModifier {
 
     func body(content: Content) -> some View {
         let layout = TextLayout(textSize)
-        let shape = layout == .stacked
-            ? AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) : AnyShape(Capsule())
         content
             .typeFont(size: 15, relativeTo: .callout, weight: .semibold)
             .foregroundStyle(ink)
             .padding(.horizontal, layout == .across ? 0 : 16)
             .frame(maxWidth: .infinity)
             .padding(.vertical, 13)
-            .background(fill, in: shape)
+            .background(fill, in: layout.chip(radius: 22))
     }
 }
 

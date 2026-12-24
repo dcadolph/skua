@@ -26,6 +26,27 @@ final class PageLargeTextTests: XCTestCase {
         }
     }
 
+    // testTabBarFits checks the tab bar fits a 320 point wide screen at every
+    // text size, never shrinks as the text grows, and stops at xxxLarge.
+    @MainActor
+    func testTabBarFits() {
+        var heights: [DynamicTypeSize: CGFloat] = [:]
+        for width in [320.0, 375, 430] {
+            var last: CGFloat = 0
+            for size in DynamicTypeSize.allCases {
+                let host = UIHostingController(
+                    rootView: TabBar(page: .constant(0), search: {}).dynamicTypeSize(size))
+                let got = host.sizeThatFits(in: CGSize(width: width, height: 1000))
+                XCTAssertLessThanOrEqual(got.width, width, "\(size) on \(width)")
+                XCTAssertGreaterThanOrEqual(got.height, last, "\(size) on \(width)")
+                last = got.height
+                heights[size] = got.height
+            }
+            XCTAssertEqual(heights[.accessibility5], heights[.xxxLarge], "on \(width)")
+            XCTAssertEqual(heights[.large], 64, "on \(width)")
+        }
+    }
+
     // testDayColumnsHoldTheirWidestValue checks no column of the 7-day card is
     // narrower than the widest thing it can hold.
     func testDayColumnsHoldTheirWidestValue() {

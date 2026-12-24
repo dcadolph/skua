@@ -515,8 +515,6 @@ struct FactPill: View {
 
     var body: some View {
         let layout = TextLayout(textSize)
-        let shape = layout == .stacked
-            ? AnyShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) : AnyShape(Capsule())
         HStack(spacing: 5) {
             Image(systemName: icon)
                 .typeFont(size: 10, relativeTo: .caption, weight: .semibold)
@@ -528,7 +526,7 @@ struct FactPill: View {
         }
         .padding(.horizontal, layout == .stacked ? 12 : 9)
         .padding(.vertical, layout == .stacked ? 9 : 6)
-        .background(Color.black.opacity(onSky ? 0.32 : 0.25), in: shape)
+        .background(Color.black.opacity(onSky ? 0.32 : 0.25), in: layout.chip())
     }
 }
 
@@ -538,7 +536,7 @@ struct AsOfLine: View {
 
     var body: some View {
         Text(line)
-            .typeFont(size: 12)
+            .typeFont(size: 12, relativeTo: .footnote)
             .foregroundStyle(Theme.muted)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -808,14 +806,15 @@ struct HourColumn: View {
     // marked flags an hour inside one of Bonxie's wildlife notes with a small
     // dot beside its name.
     var marked = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 6) {
             Text(label)
-                .typeFont(size: 11, weight: .semibold)
+                .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                 .foregroundStyle(.white.opacity(selected ? 1 : 0.7))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
+                .minimumScaleFactor(TextLayout(textSize) == .across ? 0.8 : 1)
                 .overlay(alignment: .topTrailing) {
                     if marked {
                         Circle()
@@ -827,14 +826,14 @@ struct HourColumn: View {
                 }
             Image(systemName: symbol)
                 .symbolRenderingMode(.multicolor)
-                .typeFont(size: 17)
-                .frame(height: 20)
+                .typeFont(size: 17, relativeTo: .body)
+                .frame(height: grownSize(20, relativeTo: .body, at: textSize))
             Text("\(f(tempC))°")
-                .typeFont(size: 14, weight: .semibold)
+                .typeFont(size: 14, relativeTo: .footnote, weight: .semibold)
                 .foregroundStyle(.white)
             if rainRow {
                 Text(precip >= 20 ? "\(precip)%" : " ")
-                    .typeFont(size: 10, weight: .bold)
+                    .typeFont(size: 10, relativeTo: .caption, weight: .bold)
                     .foregroundStyle(Theme.rain)
             }
         }
