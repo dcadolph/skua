@@ -57,8 +57,7 @@ targets:
       - target: SkuaWatch
         embed: true
       - framework: Frameworks/SkuaCore.xcframework
-        embed: true
-        codeSign: true
+        embed: false
   SkuaMac:
     type: application
     platform: macOS
@@ -104,8 +103,7 @@ targets:
       - target: SkuaMacWidgets
         embed: true
       - framework: Frameworks/SkuaCore.xcframework
-        embed: true
-        codeSign: true
+        embed: false
   SkuaMacWidgets:
     type: app-extension
     platform: macOS
