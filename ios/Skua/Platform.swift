@@ -248,6 +248,26 @@ func grownSize(_ size: CGFloat, relativeTo style: Font.TextStyle, at textSize: D
     #endif
 }
 
+// TextLayout is how a view arranges itself for a text size.
+enum TextLayout {
+    // across is the usual layout, with things side by side.
+    case across
+    // rows gives grown words more width, in rows or fewer columns.
+    case rows
+    // stacked is rows with each mark above its words, so the words get the full width.
+    case stacked
+
+    // init picks the layout: across up to the default text size and always on
+    // the Mac, rows above it, stacked at the accessibility sizes.
+    init(_ textSize: DynamicTypeSize) {
+        #if os(iOS)
+        self = textSize.isAccessibilitySize ? .stacked : textSize > .large ? .rows : .across
+        #else
+        self = .across
+        #endif
+    }
+}
+
 // GrownFont sets a point size that grows with the text size and follows the
 // environment's type scale.
 private struct GrownFont: ViewModifier {

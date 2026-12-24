@@ -9,7 +9,6 @@ struct DailyCard: View {
     @State private var expanded: Set<Date> = []
     @Environment(\.cardFills) private var fills
     @Environment(\.dynamicTypeSize) private var textSize
-    @Environment(\.typeScale) private var scale
 
     var body: some View {
         GlassSection(title: "7-day", icon: "calendar", tint: Theme.accent) {
@@ -43,74 +42,178 @@ struct DailyCard: View {
             if textSize.isAccessibilitySize {
                 largeRow(d)
             } else {
-            HStack(spacing: 10) {
-                        Text(d.date.formatted(Date.placeStyle.weekday(.abbreviated)))
-                            .typeFont(.subheadline, weight: .semibold)
-                            .foregroundStyle(Theme.text)
-                            .frame(width: 40 * scale, alignment: .leading)
-                        Image(systemName: conditionSymbol(d.condition, night: false))
-                            .typeFont(size: 14)
-                            .foregroundStyle(tempColor(d.highC))
-                            .frame(width: 22 * scale)
-                        Text("\(d.precipProb)%")
-                            .typeFont(.caption)
-                            .foregroundStyle(d.precipProb >= 30 ? Theme.rain : Theme.muted)
-                            .frame(width: 34 * scale, alignment: .trailing)
-                        Text("\(f(d.lowC))°")
-                            .typeFont(.subheadline, weight: .semibold)
-                            .foregroundStyle(tempColor(d.lowC))
-                            .frame(width: 32 * scale, alignment: .trailing)
-                        if style == "compact" {
-                            Text(d.condition)
-                                .typeFont(.caption)
-                                .foregroundStyle(Theme.muted)
-                                .lineLimit(1)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        } else {
-                            GeometryReader { geo in
-                                let x = (d.lowC - weekLow) / span * geo.size.width
-                                let w = max(8, (d.highC - d.lowC) / span * geo.size.width)
-                                Capsule()
-                                    .fill(Theme.hair)
-                                    .frame(height: 5)
-                                    .frame(maxHeight: .infinity, alignment: .center)
-                                Capsule()
-                                    .fill(
-                                        LinearGradient(
-                                            colors: [tempColor(d.lowC), tempColor(d.highC)],
-                                            startPoint: .leading, endPoint: .trailing)
-                                    )
-                                    .frame(width: w, height: 5)
-                                    .offset(x: x)
-                                    .frame(maxHeight: .infinity, alignment: .center)
-                            }
-                            .frame(height: 20)
-                        }
-                Text("\(f(d.highC))°")
-                    .typeFont(.subheadline, weight: .semibold)
-                    .foregroundStyle(tempColor(d.highC))
-                    .frame(width: 34 * scale, alignment: .trailing)
-            }
-            .padding(.vertical, 7)
-            .frame(maxHeight: fills ? .infinity : nil)
-            .contentShape(Rectangle())
+                row(d, weekLow: weekLow, span: span)
+                    .padding(.vertical, 7)
+                    .frame(maxHeight: fills ? .infinity : nil)
+                    .contentShape(Rectangle())
             }
         }
         .buttonStyle(.plain)
     }
 
-    // largeRow is a day at the accessibility text sizes: the day and its chance, then
-    // its low and high, with no range bar.
+    // row is a day on one line. Above the default text size it leaves out a
+    // range bar too narrow to read, and moves a condition that does not fit to
+    // a second line.
+    @ViewBuilder
+    private func row(_ d: DailyPoint, weekLow: Double, span: Double) -> some View {
+        if TextLayout(textSize) == .across {
+            HStack(spacing: 10) {
+                columns(d)
+                if style == "compact" {
+                    condition(d).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    bar(d, weekLow: weekLow, span: span)
+                }
+                high(d)
+            }
+        } else if style == "compact" {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    columns(d)
+                    condition(d)
+                    Spacer(minLength: 0)
+                    high(d)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 10) {
+                        columns(d)
+                        Spacer(minLength: 0)
+                        high(d)
+                    }
+                    condition(d).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    columns(d)
+                    bar(d, weekLow: weekLow, span: span).frame(minWidth: 60)
+                    high(d)
+                }
+                spreadRow(d)
+            }
+        }
+    }
+
+    // spreadRow is a day's columns spread over the width, with nothing between
+    // the low and the high.
+    private func spreadRow(_ d: DailyPoint) -> some View {
+        HStack(spacing: 0) {
+            day(d)
+            Spacer(minLength: 4)
+            sky(d)
+            Spacer(minLength: 4)
+            chance(d)
+            Spacer(minLength: 4)
+            low(d)
+            Spacer(minLength: 4)
+            high(d)
+        }
+    }
+
+    // columns is the day, its sky, its chance of rain or snow, and its low.
+    @ViewBuilder
+    private func columns(_ d: DailyPoint) -> some View {
+        day(d)
+        sky(d)
+        chance(d)
+        low(d)
+    }
+
+    // day names the day.
+    private func day(_ d: DailyPoint) -> some View {
+        Text(d.date.formatted(Date.placeStyle.weekday(.abbreviated)))
+            .typeFont(.subheadline, weight: .semibold)
+            .foregroundStyle(Theme.text)
+            .dayColumn(.day, alignment: .leading)
+    }
+
+    // sky is the day's symbol.
+    private func sky(_ d: DailyPoint) -> some View {
+        Image(systemName: conditionSymbol(d.condition, night: false))
+            .typeFont(size: 14, relativeTo: .footnote)
+            .foregroundStyle(tempColor(d.highC))
+            .dayColumn(.sky, alignment: .center)
+    }
+
+    // chance is the day's chance of rain or snow.
+    private func chance(_ d: DailyPoint) -> some View {
+        Text("\(d.precipProb)%")
+            .typeFont(.caption)
+            .foregroundStyle(d.precipProb >= 30 ? Theme.rain : Theme.muted)
+            .dayColumn(.chance, alignment: .trailing)
+    }
+
+    // low is the day's low.
+    private func low(_ d: DailyPoint) -> some View {
+        Text("\(f(d.lowC))°")
+            .typeFont(.subheadline, weight: .semibold)
+            .foregroundStyle(tempColor(d.lowC))
+            .dayColumn(.low, alignment: .trailing)
+    }
+
+    // high is the day's high.
+    private func high(_ d: DailyPoint) -> some View {
+        Text("\(f(d.highC))°")
+            .typeFont(.subheadline, weight: .semibold)
+            .foregroundStyle(tempColor(d.highC))
+            .dayColumn(.high, alignment: .trailing)
+    }
+
+    // condition is the day's weather in words.
+    private func condition(_ d: DailyPoint) -> some View {
+        Text(d.condition)
+            .typeFont(.caption)
+            .foregroundStyle(Theme.muted)
+    }
+
+    // bar is the day's range set in the week's.
+    private func bar(_ d: DailyPoint, weekLow: Double, span: Double) -> some View {
+        GeometryReader { geo in
+            let x = (d.lowC - weekLow) / span * geo.size.width
+            let w = max(8, (d.highC - d.lowC) / span * geo.size.width)
+            Capsule()
+                .fill(Theme.hair)
+                .frame(height: 5)
+                .frame(maxHeight: .infinity, alignment: .center)
+            Capsule()
+                .fill(
+                    LinearGradient(
+                        colors: [tempColor(d.lowC), tempColor(d.highC)],
+                        startPoint: .leading, endPoint: .trailing)
+                )
+                .frame(width: w, height: 5)
+                .offset(x: x)
+                .frame(maxHeight: .infinity, alignment: .center)
+        }
+        .frame(height: 20)
+    }
+
+    // largeRow is a day at the accessibility text sizes: the day and its sky, then its
+    // low, high, and chance, with no range bar.
     private func largeRow(_ d: DailyPoint) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
                 Text(d.date.formatted(Date.placeStyle.weekday(.abbreviated))).foregroundStyle(Theme.text)
                 Image(systemName: conditionSymbol(d.condition, night: false)).foregroundStyle(tempColor(d.highC))
             }
-            HStack(spacing: 14) {
-                Text("\(f(d.lowC))°").foregroundStyle(tempColor(d.lowC))
-                Text("\(f(d.highC))°").foregroundStyle(tempColor(d.highC))
-                Text("\(d.precipProb)%").foregroundStyle(d.precipProb >= 30 ? Theme.rain : Theme.muted)
+            let low = Text("\(f(d.lowC))°").foregroundStyle(tempColor(d.lowC))
+            let high = Text("\(f(d.highC))°").foregroundStyle(tempColor(d.highC))
+            let chance = Text("\(d.precipProb)%").foregroundStyle(d.precipProb >= 30 ? Theme.rain : Theme.muted)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) {
+                    low
+                    high
+                    chance
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 14) {
+                        low
+                        high
+                    }
+                    chance
+                }
             }
         }
         .typeFont(.subheadline, weight: .semibold)
@@ -145,6 +248,58 @@ struct DailyCard: View {
         .padding(.horizontal, 4)
         .background(Theme.hair.opacity(0.5), in: RoundedRectangle(cornerRadius: 10))
         .transition(.opacity.combined(with: .move(edge: .top)))
+    }
+}
+
+// DayColumn is one lined up column of the 7-day card.
+enum DayColumn: CaseIterable {
+    case day, sky, chance, low, high
+
+    // width is the column's width at the default text size.
+    var width: CGFloat {
+        switch self {
+        case .day: 40
+        case .sky: 22
+        case .chance, .high: 34
+        case .low: 32
+        }
+    }
+
+    // style is the text style of what the column holds, which its width follows.
+    var style: Font.TextStyle {
+        switch self {
+        case .day, .low, .high: .subheadline
+        case .sky: .footnote
+        case .chance: .caption
+        }
+    }
+
+    // width(at:) is the column's width at a text size. Above the default size
+    // it adds a little room, since bold figures widen faster than their style.
+    func width(at textSize: DynamicTypeSize) -> CGFloat {
+        let spare: CGFloat = TextLayout(textSize) == .across ? 0 : 4
+        return grownSize(width + spare, relativeTo: style, at: textSize)
+    }
+}
+
+// DayColumnFrame sets a view in its column of the 7-day card.
+private struct DayColumnFrame: ViewModifier {
+    // column is the column the view belongs to.
+    let column: DayColumn
+    // alignment places the view in the column.
+    let alignment: Alignment
+    @Environment(\.typeScale) private var scale
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content.frame(width: column.width(at: textSize) * scale, alignment: alignment)
+    }
+}
+
+extension View {
+    // dayColumn sets a view in its column of the 7-day card.
+    fileprivate func dayColumn(_ column: DayColumn, alignment: Alignment) -> some View {
+        modifier(DayColumnFrame(column: column, alignment: alignment))
     }
 }
 

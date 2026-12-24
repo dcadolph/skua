@@ -1,0 +1,79 @@
+import SwiftUI
+import XCTest
+
+@testable import Skua
+
+// PagePicturesTests draws the forecast page's cards at three text sizes, into
+// the folder named by SKUA_PAGE_DIR, for a person to look over and to compare
+// with another build. Without it the drawing is skipped.
+@MainActor
+final class PagePicturesTests: XCTestCase {
+    // week is seven days with the widest values each column can hold.
+    private var week: Forecast {
+        let midnight = Calendar.current.startOfDay(for: Date())
+        let skies = ["Thunderstorms", "Freezing Rain", "Partly Cloudy", "Clear", "Heavy Snow", "Rain", "Mostly Cloudy"]
+        let days = skies.enumerated().map { i, sky in
+            let start = midnight.addingTimeInterval(Double(i) * 86400)
+            return DailyPoint(
+                date: start.addingTimeInterval(12 * 3600), sunrise: start.addingTimeInterval(7 * 3600),
+                sunset: start.addingTimeInterval(19 * 3600), condition: sky, highC: 40, lowC: -24.4,
+                apparentHighC: nil, apparentLowC: nil, uvIndexMax: 8, precipSumMM: nil, windMaxKph: 30,
+                windGustMaxKph: nil, daylightSec: nil, precipProb: 100)
+        }
+        return Forecast(
+            source: "test", location: Location(lat: 30.3, lon: -97.7), moon: nil, yesterday: nil,
+            current: Current(
+                time: Date(), condition: "Cloudy", tempC: 20, apparentTempC: 21, precipMM: 0, windKph: 8, humidity: 70,
+                windDirDeg: 180, uvIndex: 1, pressureHPa: 1012, dewPointC: 10, visibilityKm: 10, windGustKph: 12,
+                cloudCover: 60, isDay: true),
+            minutely: nil, hourly: [], daily: days)
+    }
+
+    // draw writes one view to a PNG at an iPhone SE's width.
+    private func draw(_ view: some View, height: CGFloat, to file: URL) throws {
+        PlaceClock.zone = .current
+        let frame = CGRect(x: 0, y: 0, width: 375, height: height)
+        let window = UIWindow(frame: frame)
+        let host = UIHostingController(rootView: view)
+        window.rootViewController = host
+        window.isHidden = false
+        host.view.frame = frame
+        host.view.layoutIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 2
+        let png = UIGraphicsImageRenderer(size: frame.size, format: format).pngData { _ in
+            host.view.drawHierarchy(in: frame, afterScreenUpdates: true)
+        }
+        window.isHidden = true
+        try png.write(to: file)
+    }
+
+    // testDraw writes the pictures.
+    func testDraw() throws {
+        guard let path = ProcessInfo.processInfo.environment["SKUA_PAGE_DIR"], !path.isEmpty else {
+            throw XCTSkip("Set SKUA_PAGE_DIR to draw the pictures.")
+        }
+        let keepUnits = UserDefaults.standard.object(forKey: "skua.imperial")
+        let keepZone = PlaceClock.zone
+        UserDefaults.standard.set(true, forKey: "skua.imperial")
+        defer {
+            UserDefaults.standard.set(keepUnits, forKey: "skua.imperial")
+            PlaceClock.zone = keepZone
+        }
+        let root = URL(fileURLWithPath: path)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let fc = week
+        for (name, size, tall) in [("large", DynamicTypeSize.large, 1.0), ("xxxl", .xxxLarge, 1.4), ("ax5", .accessibility5, 3.5)] {
+            for style in ["bars", "compact"] {
+                try draw(
+                    VStack {
+                        DailyCard(days: fc.daily, style: style)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(16).background(Theme.page).dynamicTypeSize(size), height: 600 * tall,
+                    to: root.appendingPathComponent("daily-\(style)-\(name).png"))
+            }
+        }
+    }
+}

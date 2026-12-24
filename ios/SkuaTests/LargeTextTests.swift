@@ -30,11 +30,11 @@ final class LargeTextTests: XCTestCase {
     // testLayoutChoice checks the layout for every text size.
     func testLayoutChoice() {
         for textSize in DynamicTypeSize.allCases {
-            let want: FlightLayout = textSize.isAccessibilitySize ? .stacked : textSize > .large ? .rows : .across
-            XCTAssertEqual(FlightLayout(textSize), want, "\(textSize)")
+            let want: TextLayout = textSize.isAccessibilitySize ? .stacked : textSize > .large ? .rows : .across
+            XCTAssertEqual(TextLayout(textSize), want, "\(textSize)")
         }
-        XCTAssertEqual(FlightLayout(.large), .across)
-        XCTAssertEqual(FlightLayout(.xLarge), .rows)
-        XCTAssertEqual(FlightLayout(.accessibility1), .stacked)
+        XCTAssertEqual(TextLayout(.large), .across)
+        XCTAssertEqual(TextLayout(.xLarge), .rows)
+        XCTAssertEqual(TextLayout(.accessibility1), .stacked)
     }
 }

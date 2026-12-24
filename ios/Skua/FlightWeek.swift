@@ -386,7 +386,7 @@ struct WeekAhead: View {
         let showBest = isBest && dp.grade == "Good" && !dp.staysIn
         let label = showBest ? "Best" : dp.label
         let tint = showBest ? Theme.green : dp.tint
-        let across = FlightLayout(textSize) == .across
+        let across = TextLayout(textSize) == .across
         return VStack(alignment: .leading, spacing: 4) {
             Text(FlightWeek.shortDay(dp.date))
                 .typeFont(size: 14, relativeTo: .footnote, weight: .semibold)
@@ -449,7 +449,7 @@ struct DayStatsRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let layout = FlightLayout(textSize) == .stacked
+        let layout = TextLayout(textSize) == .stacked
             ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
         layout {
             let falls = HourKind(condition: day.condition, precipMM: 0)?.word ?? "rain"
@@ -461,7 +461,7 @@ struct DayStatsRow: View {
                 stat(icon: "wind", tint: Theme.teal, value: "\(mph(w))", unit: unitSpeed())
             }
         }
-        .fixedSize(horizontal: false, vertical: FlightLayout(textSize) != .across)
+        .fixedSize(horizontal: false, vertical: TextLayout(textSize) != .across)
     }
 
     // stat is one labeled figure in the row.
@@ -474,7 +474,7 @@ struct DayStatsRow: View {
         // The symbols differ in height, which shows once they grow, so the
         // boxes match the tallest.
         .frame(
-            maxWidth: .infinity, maxHeight: FlightLayout(textSize) == .across ? nil : .infinity, alignment: .topLeading)
+            maxWidth: .infinity, maxHeight: TextLayout(textSize) == .across ? nil : .infinity, alignment: .topLeading)
         .padding(12)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }

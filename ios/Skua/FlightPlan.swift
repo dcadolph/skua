@@ -24,26 +24,6 @@ enum FlightTile: Identifiable {
     }
 }
 
-// FlightLayout is how Flight Plan arranges itself for a text size.
-enum FlightLayout {
-    // across is three tiles side by side.
-    case across
-    // rows is one full width row per tile.
-    case rows
-    // stacked is rows with each mark above its words, so the words get the full width.
-    case stacked
-
-    // init picks the layout: across up to the default text size and always on
-    // the Mac, rows above it, stacked at the accessibility sizes.
-    init(_ textSize: DynamicTypeSize) {
-        #if os(iOS)
-        self = textSize.isAccessibilitySize ? .stacked : textSize > .large ? .rows : .across
-        #else
-        self = .across
-        #endif
-    }
-}
-
 // MarkedWords sets a mark beside its words, or above them at the accessibility
 // text sizes.
 struct MarkedWords<Mark: View, Words: View>: View {
@@ -56,7 +36,7 @@ struct MarkedWords<Mark: View, Words: View>: View {
     @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        let layout = FlightLayout(textSize) == .stacked
+        let layout = TextLayout(textSize) == .stacked
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
             : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
         layout {
@@ -119,7 +99,7 @@ struct FlightPlanCard: View {
                 .fixedSize(horizontal: false, vertical: true)
             let all = tiles
             if !all.isEmpty {
-                let layout = FlightLayout(textSize) == .across
+                let layout = TextLayout(textSize) == .across
                     ? AnyLayout(HStackLayout(alignment: .top, spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
                 layout {
                     ForEach(all) { t in
@@ -196,7 +176,7 @@ struct FlightPlanCard: View {
     // tile renders one flight tile for the text size.
     private func tile(_ words: TileWords) -> some View {
         Group {
-            switch FlightLayout(textSize) {
+            switch TextLayout(textSize) {
             case .across:
                 narrowTile(words)
             case .rows:
@@ -489,7 +469,7 @@ private struct SheetButtonFace: ViewModifier {
     @Environment(\.dynamicTypeSize) private var textSize
 
     func body(content: Content) -> some View {
-        let layout = FlightLayout(textSize)
+        let layout = TextLayout(textSize)
         let shape = layout == .stacked
             ? AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) : AnyShape(Capsule())
         content
@@ -537,7 +517,7 @@ struct VerdictBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if FlightLayout(textSize) == .across {
+            if TextLayout(textSize) == .across {
                 HStack(spacing: 8) { figures }
             } else {
                 ViewThatFits(in: .horizontal) {
@@ -680,7 +660,7 @@ struct HourWindow: View {
     // a second line where it does not fit on the first.
     @ViewBuilder
     private func hourLine(_ h: HourlyPoint) -> some View {
-        switch FlightLayout(textSize) {
+        switch TextLayout(textSize) {
         case .across:
             HStack(spacing: 12) {
                 columns(h)
