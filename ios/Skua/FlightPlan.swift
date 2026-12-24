@@ -24,6 +24,49 @@ enum FlightTile: Identifiable {
     }
 }
 
+// FlightLayout is how Flight Plan arranges itself for a text size.
+enum FlightLayout {
+    // across is three tiles side by side.
+    case across
+    // rows is one full width row per tile.
+    case rows
+    // stacked is rows with each mark above its words, so the words get the full width.
+    case stacked
+
+    // init picks the layout: across up to the default text size and always on
+    // the Mac, rows above it, stacked at the accessibility sizes.
+    init(_ textSize: DynamicTypeSize) {
+        #if os(iOS)
+        self = textSize.isAccessibilitySize ? .stacked : textSize > .large ? .rows : .across
+        #else
+        self = .across
+        #endif
+    }
+}
+
+// MarkedWords sets a mark beside its words, or above them at the accessibility
+// text sizes.
+struct MarkedWords<Mark: View, Words: View>: View {
+    // spacing is the gap when they sit side by side.
+    var spacing: CGFloat = 10
+    // alignment lines the two up when they sit side by side.
+    var alignment: VerticalAlignment = .top
+    @ViewBuilder let mark: Mark
+    @ViewBuilder let words: Words
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        let layout = FlightLayout(textSize) == .stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+            : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout {
+            mark
+            words
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
 // FlightPlanCard reads the day as a plan, not a forecast: a plain-language read of
 // the arc, then the few things worth planning around, your own plans first, graded
 // against the weather, then the weather moments. Tapping any of them opens detail.
@@ -42,6 +85,7 @@ struct FlightPlanCard: View {
     var placeName = ""
     // selected is the tile opened into a detail sheet.
     @State private var selected: FlightTile?
+    @Environment(\.dynamicTypeSize) private var textSize
 
     // tiles weaves what is yours (plans, then calendar events) first, graded against
     // the weather, then fills with the top weather moments, capped and time sorted.
@@ -69,21 +113,25 @@ struct FlightPlanCard: View {
     var body: some View {
         GlassSection(title: "Flight plan", icon: "paperplane.fill", tint: Theme.cyan) {
             Text(FlightPlan.summary(for: forecast, lightning: lightning))
-                .typeFont(size: 21, weight: .regular, design: .serif)
+                .typeFont(size: 21, relativeTo: .title3, weight: .regular, design: .serif)
                 .foregroundStyle(Theme.text)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
             let all = tiles
             if !all.isEmpty {
-                HStack(alignment: .top, spacing: 10) {
+                let layout = FlightLayout(textSize) == .across
+                    ? AnyLayout(HStackLayout(alignment: .top, spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))
+                layout {
                     ForEach(all) { t in
+                        let words = words(for: t)
                         Button {
                             selected = t
                             Haptics.tick()
                         } label: {
-                            tile(t)
+                            tile(words)
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(words.spoken)
                     }
                 }
                 .padding(.top, 16)
@@ -108,54 +156,135 @@ struct FlightPlanCard: View {
         }
     }
 
-    // tile renders one flight tile: a plan graded by color, or a weather moment.
-    private func tile(_ t: FlightTile) -> some View {
-        let content: (icon: String, tint: Color, label: String, at: String, sub: String)
+    // TileWords is what one tile shows.
+    private struct TileWords {
+        // icon is the tile's symbol.
+        let icon: String
+        // tint colors the symbol.
+        let tint: Color
+        // label names the tile.
+        let label: String
+        // at is the time, or the words that stand in for one.
+        let at: String
+        // sub is the hint, empty for none.
+        let sub: String
+        // own is set when the label is a calendar event's own title, which can
+        // run long.
+        var own = false
+        // spoken is the tile read as one line.
+        var spoken: String { [label, at, sub].filter { !$0.isEmpty }.joined(separator: ", ") }
+    }
+
+    // words picks a tile's words: a plan or event graded by color, or a weather moment.
+    private func words(for t: FlightTile) -> TileWords {
         switch t {
         case .plan(let p, let v):
-            content = (p.kind.icon, v.color, p.kind.label, p.start.startClock(), planHint(p, v))
+            return TileWords(
+                icon: p.kind.icon, tint: v.color, label: p.kind.label, at: p.start.startClock(), sub: planHint(p, v))
         case .event(let e, let v):
-            content = ("calendar", v.color, e.title, e.start.startClock(), eventHint(e, v))
+            return TileWords(
+                icon: "calendar", tint: v.color, label: e.title, at: e.start.startClock(), sub: eventHint(e, v),
+                own: true)
         case .moment(let w):
             let brief = FlightPlan.brief(for: w)
-            content = (w.icon, w.tint, brief.label, w.namesHour ? w.at.startClock(in: PlaceClock.zone) : w.title, brief.sub)
+            return TileWords(
+                icon: w.icon, tint: w.tint, label: brief.label,
+                at: w.namesHour ? w.at.startClock(in: PlaceClock.zone) : w.title, sub: brief.sub)
         }
-        return VStack(alignment: .leading, spacing: 9) {
+    }
+
+    // tile renders one flight tile for the text size.
+    private func tile(_ words: TileWords) -> some View {
+        Group {
+            switch FlightLayout(textSize) {
+            case .across:
+                narrowTile(words)
+            case .rows:
+                HStack(spacing: 12) {
+                    symbol(words).grownWidth(28, relativeTo: .title3)
+                    wideWords(words)
+                    chevron
+                }
+            case .stacked:
+                VStack(alignment: .leading, spacing: 8) {
+                    symbol(words)
+                    wideWords(words)
+                }
+            }
+        }
+        .padding(12)
+        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+    }
+
+    // symbol is a tile's mark.
+    private func symbol(_ words: TileWords) -> some View {
+        Image(systemName: words.icon)
+            .typeFont(size: 18, relativeTo: .title3, weight: .semibold)
+            .foregroundStyle(words.tint)
+    }
+
+    // chevron hints that a tile opens.
+    private var chevron: some View {
+        Image(systemName: "chevron.forward")
+            .typeFont(size: 9, relativeTo: .caption, weight: .semibold)
+            .foregroundStyle(Theme.muted.opacity(0.4))
+    }
+
+    // wideWords is a full width tile's words at full size. Only an event's own
+    // title is cut, since its sheet has it whole.
+    private func wideWords(_ words: TileWords) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(words.label.uppercased())
+                .typeFont(size: 10, relativeTo: .caption, weight: .semibold)
+                .kerning(0.6)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(words.own ? 2 : nil)
+            Text(words.at)
+                .typeFont(size: 18, relativeTo: .title3, weight: .semibold, design: .serif)
+                .foregroundStyle(Theme.text)
+            if !words.sub.isEmpty {
+                Text(words.sub)
+                    .typeFont(size: 11.5, relativeTo: .caption)
+                    .foregroundStyle(Theme.muted)
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // narrowTile is one of three tiles across, a fixed height so they match.
+    private func narrowTile(_ words: TileWords) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .top) {
-                Image(systemName: content.icon)
-                    .typeFont(size: 18, weight: .semibold)
-                    .foregroundStyle(content.tint)
+                symbol(words)
                 Spacer(minLength: 0)
-                Image(systemName: "chevron.forward")
-                    .typeFont(size: 9, weight: .semibold)
-                    .foregroundStyle(Theme.muted.opacity(0.4))
+                chevron
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(content.label.uppercased())
+                Text(words.label.uppercased())
                     .typeFont(size: 10, weight: .semibold)
                     .kerning(0.6)
                     .foregroundStyle(Theme.muted)
                     .lineLimit(1)
-                Text(content.at)
+                Text(words.at)
                     .typeFont(size: 18, weight: .semibold, design: .serif)
                     .foregroundStyle(Theme.text)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if !content.sub.isEmpty {
-                Text(content.sub)
+            if !words.sub.isEmpty {
+                Text(words.sub)
                     .typeFont(size: 11.5)
                     .foregroundStyle(Theme.muted)
                     // A single long word shrinks to fit, since a second line would split it.
-                    .lineLimit(content.sub.contains(" ") ? 2 : 1)
+                    .lineLimit(words.sub.contains(" ") ? 2 : 1)
                     .minimumScaleFactor(0.8)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, minHeight: 110, maxHeight: 110, alignment: .topLeading)
-        .padding(12)
-        .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
 
     // planHint is the tile read for a graded plan, which you can move.
@@ -263,16 +392,15 @@ struct PlanMomentSheet: View {
             VerdictBlock(verdict: verdict)
             // A better nearby time, when one clearly beats the choice.
             if let s = suggestion {
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "arrow.uturn.forward.circle.fill").typeFont(size: 15).foregroundStyle(s.color)
+                MarkedWords {
+                    Image(systemName: "arrow.uturn.forward.circle.fill").typeFont(size: 15, relativeTo: .callout).foregroundStyle(s.color)
+                } words: {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("A better window").typeFont(size: 11, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
+                        Text("A better window").typeFont(size: 11, relativeTo: .caption, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
                         Text(s.line).typeFont(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(14)
-                .frame(maxWidth: .infinity, alignment: .leading)
                 .background { TintedTile(tint: s.color) }
             }
             if !notes.isEmpty { OutingNotes(notes: notes, placeName: placeName) }
@@ -327,10 +455,11 @@ struct OutingNotes: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("While you're out").typeFont(size: 12, weight: .semibold).kerning(0.6).foregroundStyle(Theme.muted)
+            Text("While you're out").typeFont(size: 12, relativeTo: .footnote, weight: .semibold).kerning(0.6).foregroundStyle(Theme.muted)
             ForEach(notes, id: \.self) { n in
-                HStack(alignment: .top, spacing: 10) {
-                    Image(systemName: "binoculars.fill").typeFont(size: 14).foregroundStyle(Theme.green)
+                MarkedWords {
+                    Image(systemName: "binoculars.fill").typeFont(size: 14, relativeTo: .footnote).foregroundStyle(Theme.green)
+                } words: {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(n.title).typeFont(.subheadline, weight: .semibold).foregroundStyle(Theme.green)
                         Text(n.text).typeFont(.body, design: .serif)
@@ -346,6 +475,30 @@ struct OutingNotes: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+}
+
+// SheetButtonFace is the look of a sheet's full width button: a capsule, or a
+// rounded rectangle at the accessibility text sizes, where a capsule's ends
+// would cover the outer lines of a tall label.
+private struct SheetButtonFace: ViewModifier {
+    // ink colors the label.
+    let ink: Color
+    // fill colors the button.
+    let fill: Color
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        let layout = FlightLayout(textSize)
+        let shape = layout == .stacked
+            ? AnyShape(RoundedRectangle(cornerRadius: 22, style: .continuous)) : AnyShape(Capsule())
+        content
+            .typeFont(size: 15, relativeTo: .callout, weight: .semibold)
+            .foregroundStyle(ink)
+            .padding(.horizontal, layout == .across ? 0 : 16)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 13)
+            .background(fill, in: shape)
     }
 }
 
@@ -371,11 +524,7 @@ struct OpenCalendarButton: View {
             Haptics.tick()
         } label: {
             Label("Open in Calendar", systemImage: "calendar")
-                .typeFont(size: 15, weight: .semibold)
-                .foregroundStyle(Color.black)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(Theme.accent, in: Capsule())
+                .modifier(SheetButtonFace(ink: .black, fill: Theme.accent))
         }
         .buttonStyle(.plain)
     }
@@ -384,29 +533,61 @@ struct OpenCalendarButton: View {
 // VerdictBlock shows a graded window: the grade badge, its range, and the bird's call.
 struct VerdictBlock: View {
     let verdict: PlanVerdict
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                Text(verdict.grade.uppercased())
-                    .typeFont(size: 11, weight: .bold).kerning(0.5)
-                    .foregroundStyle(Color.black)
-                    .padding(.horizontal, 9).padding(.vertical, 4)
-                    .background(verdict.color, in: Capsule())
-                Text(tempRange(verdict.lo, verdict.hi, joint: "–"))
-                    .typeFont(size: 13, weight: .semibold, design: .serif).foregroundStyle(Theme.text)
-                if verdict.chance >= 20 {
-                    Text("· \(verdict.chance)% \(verdict.falls)").typeFont(size: 12).foregroundStyle(Theme.rain)
+            if FlightLayout(textSize) == .across {
+                HStack(spacing: 8) { figures }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { figures }
+                    VStack(alignment: .leading, spacing: 6) {
+                        grade
+                        temperatures
+                        if verdict.chance >= 20 { chance(lead: "") }
+                    }
                 }
-                Spacer(minLength: 0)
             }
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "bird.fill").typeFont(size: 14).foregroundStyle(Theme.accent)
+            MarkedWords {
+                Image(systemName: "bird.fill").typeFont(size: 14, relativeTo: .footnote).foregroundStyle(Theme.accent)
+            } words: {
                 Text(verdict.line).typeFont(.body, design: .serif)
                     .foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // figures is the grade, the temperatures, and any chance of rain or snow on
+    // one line.
+    @ViewBuilder
+    private var figures: some View {
+        grade
+        temperatures
+        if verdict.chance >= 20 { chance(lead: "· ") }
+    }
+
+    // grade is the grade's badge.
+    private var grade: some View {
+        Text(verdict.grade.uppercased())
+            .typeFont(size: 11, relativeTo: .caption, weight: .bold).kerning(0.5)
+            .foregroundStyle(Color.black)
+            .padding(.horizontal, 9).padding(.vertical, 4)
+            .background(verdict.color, in: Capsule())
+    }
+
+    // temperatures is the window's range.
+    private var temperatures: some View {
+        Text(tempRange(verdict.lo, verdict.hi, joint: "–"))
+            .typeFont(size: 13, relativeTo: .footnote, weight: .semibold, design: .serif).foregroundStyle(Theme.text)
+    }
+
+    // chance is the chance of rain or snow, after lead.
+    private func chance(lead: String) -> some View {
+        Text("\(lead)\(verdict.chance)% \(verdict.falls)")
+            .typeFont(size: 12, relativeTo: .footnote).foregroundStyle(Theme.rain)
     }
 }
 
@@ -439,19 +620,21 @@ struct DetailHeader: View {
     let tint: Color
     let title: String
     let when: String
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        HStack(spacing: 14) {
+        let side = grownSize(54, relativeTo: .title3, at: textSize)
+        MarkedWords(spacing: 14, alignment: .center) {
             Image(systemName: icon)
-                .typeFont(size: 26, weight: .semibold)
+                .typeFont(size: 26, relativeTo: .title3, weight: .semibold)
                 .foregroundStyle(tint)
-                .frame(width: 54, height: 54)
+                .frame(width: side, height: side)
                 .background(tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        } words: {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).typeFont(.title3, design: .serif).foregroundStyle(Theme.pageText)
                 Text(when).typeFont(.subheadline).foregroundStyle(Theme.pageMuted)
             }
-            Spacer(minLength: 0)
         }
     }
 }
@@ -460,8 +643,9 @@ struct DetailHeader: View {
 struct BirdRead: View {
     let text: String
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: "bird.fill").typeFont(size: 14).foregroundStyle(Theme.accent)
+        MarkedWords {
+            Image(systemName: "bird.fill").typeFont(size: 14, relativeTo: .footnote).foregroundStyle(Theme.accent)
+        } words: {
             Text(text).typeFont(.body, design: .serif).foregroundStyle(Theme.text)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -476,26 +660,13 @@ struct HourWindow: View {
     let hours: [HourlyPoint]
     // daily supplies sunrise and sunset for the night icons.
     var daily: [DailyPoint] = []
-    @Environment(\.typeScale) private var scale
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("The window").typeFont(size: 12, weight: .semibold).kerning(0.6).foregroundStyle(Theme.muted)
+            Text("The window").typeFont(size: 12, relativeTo: .footnote, weight: .semibold).kerning(0.6).foregroundStyle(Theme.muted)
             ForEach(hours) { h in
-                HStack(spacing: 12) {
-                    Text(h.time.placeHour)
-                        .typeFont(size: 13, weight: .medium, design: .monospaced)
-                        .foregroundStyle(Theme.muted).frame(width: 54 * scale, alignment: .leading)
-                    Image(systemName: conditionSymbol(h.condition, night: isNight(h.time, daily: daily)))
-                        .typeFont(size: 15).symbolRenderingMode(.multicolor).frame(width: 22 * scale)
-                    Text("\(f(h.tempC))°").typeFont(size: 15, weight: .semibold, design: .serif)
-                        .foregroundStyle(Theme.text).frame(width: 42 * scale, alignment: .leading)
-                    Text(h.condition).typeFont(size: 13).foregroundStyle(Theme.muted).lineLimit(1)
-                    Spacer(minLength: 0)
-                    if h.precipProb >= 20 {
-                        Text("\(h.precipProb)%").typeFont(size: 12, weight: .semibold).foregroundStyle(Theme.rain)
-                    }
-                }
+                hourLine(h)
             }
         }
         .padding(Theme.isLight ? 14 : 0)
@@ -503,6 +674,100 @@ struct HourWindow: View {
         .background(
             Theme.isLight ? Theme.elevated : Color.clear,
             in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    // hourLine is one hour. Above the default text size the condition moves to
+    // a second line where it does not fit on the first.
+    @ViewBuilder
+    private func hourLine(_ h: HourlyPoint) -> some View {
+        switch FlightLayout(textSize) {
+        case .across:
+            HStack(spacing: 12) {
+                columns(h)
+                condition(h).lineLimit(1)
+                Spacer(minLength: 0)
+                chance(h)
+            }
+        case .rows:
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 12) {
+                    columns(h)
+                    condition(h)
+                    Spacer(minLength: 0)
+                    chance(h)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 12) { columns(h) }
+                    secondLine(h)
+                }
+            }
+        case .stacked:
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 12) {
+                    time(h)
+                    symbol(h)
+                    temperature(h)
+                }
+                secondLine(h)
+            }
+        }
+    }
+
+    // columns is the hour's time, symbol, and temperature in lined up columns.
+    @ViewBuilder
+    private func columns(_ h: HourlyPoint) -> some View {
+        time(h).grownWidth(54, relativeTo: .footnote, alignment: .leading)
+        symbol(h).grownWidth(22, relativeTo: .callout)
+        temperature(h).grownWidth(42, relativeTo: .callout, alignment: .leading)
+    }
+
+    // secondLine is the condition and chance under the rest of the hour, one
+    // above the other where a long word would split beside the chance.
+    private func secondLine(_ h: HourlyPoint) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                condition(h)
+                Spacer(minLength: 0)
+                chance(h)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                condition(h).fixedSize(horizontal: false, vertical: true)
+                chance(h)
+            }
+        }
+    }
+
+    // time names the hour.
+    private func time(_ h: HourlyPoint) -> some View {
+        Text(h.time.placeHour)
+            .typeFont(size: 13, relativeTo: .footnote, weight: .medium, design: .monospaced)
+            .foregroundStyle(Theme.muted)
+    }
+
+    // symbol is the hour's sky.
+    private func symbol(_ h: HourlyPoint) -> some View {
+        Image(systemName: conditionSymbol(h.condition, night: isNight(h.time, daily: daily)))
+            .typeFont(size: 15, relativeTo: .callout).symbolRenderingMode(.multicolor)
+    }
+
+    // temperature is the hour's temperature.
+    private func temperature(_ h: HourlyPoint) -> some View {
+        Text("\(f(h.tempC))°").typeFont(size: 15, relativeTo: .callout, weight: .semibold, design: .serif)
+            .foregroundStyle(Theme.text)
+    }
+
+    // condition is the hour's weather in words.
+    private func condition(_ h: HourlyPoint) -> some View {
+        Text(h.condition).typeFont(size: 13, relativeTo: .footnote).foregroundStyle(Theme.muted)
+    }
+
+    // chance is the hour's chance of rain or snow, when it is worth naming.
+    @ViewBuilder
+    private func chance(_ h: HourlyPoint) -> some View {
+        if h.precipProb >= 20 {
+            Text("\(h.precipProb)%").typeFont(size: 12, relativeTo: .footnote, weight: .semibold)
+                .foregroundStyle(Theme.rain).fixedSize()
+        }
     }
 }
 
@@ -542,11 +807,8 @@ struct RemindButton: View {
             Label(
                 reminded ? "Reminder set" : remindLabel,
                 systemImage: reminded ? "checkmark.circle.fill" : "bell.fill")
-                .typeFont(size: 15, weight: .semibold)
-                .foregroundStyle(reminded ? Theme.green : Color.black)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 13)
-                .background(reminded ? AnyShapeStyle(Theme.elevated) : AnyShapeStyle(Theme.accent), in: Capsule())
+                .modifier(SheetButtonFace(
+                    ink: reminded ? Theme.green : .black, fill: reminded ? Theme.elevated : Theme.accent))
         }
         .buttonStyle(.plain)
         .disabled(reminded)

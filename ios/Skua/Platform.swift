@@ -214,6 +214,76 @@ extension Font.TextStyle {
     }
 }
 
+#if os(iOS)
+extension Font.TextStyle {
+    // uiStyle is the UIKit name of the style.
+    fileprivate var uiStyle: UIFont.TextStyle {
+        switch self {
+        case .largeTitle: .largeTitle
+        case .title: .title1
+        case .title2: .title2
+        case .title3: .title3
+        case .headline: .headline
+        case .callout: .callout
+        case .subheadline: .subheadline
+        case .footnote: .footnote
+        case .caption: .caption1
+        case .caption2: .caption2
+        default: .body
+        }
+    }
+}
+#endif
+
+// grownSize grows a size with the reader's text size, the way the text style
+// grows. At the default text size and smaller, and always on the Mac, it is
+// the size as given.
+func grownSize(_ size: CGFloat, relativeTo style: Font.TextStyle, at textSize: DynamicTypeSize) -> CGFloat {
+    #if os(iOS)
+    guard textSize > .large else { return size }
+    let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+    return UIFontMetrics(forTextStyle: style.uiStyle).scaledValue(for: size, compatibleWith: traits)
+    #else
+    return size
+    #endif
+}
+
+// GrownFont sets a point size that grows with the text size and follows the
+// environment's type scale.
+private struct GrownFont: ViewModifier {
+    // size is the point size at the default text size.
+    let size: CGFloat
+    // style is the text style whose growth the size follows.
+    let style: Font.TextStyle
+    // weight is the font weight, or nil for regular.
+    let weight: Font.Weight?
+    // design is the font design, or nil for the default.
+    let design: Font.Design?
+    @Environment(\.typeScale) private var scale
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content.font(
+            .system(size: grownSize(size, relativeTo: style, at: textSize) * scale, weight: weight, design: design))
+    }
+}
+
+// GrownWidth sets a column width that grows along with the words in it.
+private struct GrownWidth: ViewModifier {
+    // width is the width at the default text size.
+    let width: CGFloat
+    // style is the text style whose growth the width follows.
+    let style: Font.TextStyle
+    // alignment places the content in the column.
+    let alignment: Alignment
+    @Environment(\.typeScale) private var scale
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    func body(content: Content) -> some View {
+        content.frame(width: grownSize(width, relativeTo: style, at: textSize) * scale, alignment: alignment)
+    }
+}
+
 // TypeFont sets a font that follows the environment's type scale.
 private struct TypeFont: ViewModifier {
     // style is the text style, or nil for a fixed size.
@@ -261,6 +331,19 @@ extension View {
         size: CGFloat, weight: Font.Weight? = nil, design: Font.Design? = nil, italic: Bool = false
     ) -> some View {
         modifier(TypeFont(style: nil, size: size, weight: weight, design: design, italic: italic))
+    }
+
+    // typeFont sets a point size that follows the type scale and, above the
+    // default text size on the phone, grows the way the text style does.
+    func typeFont(
+        size: CGFloat, relativeTo style: Font.TextStyle, weight: Font.Weight? = nil, design: Font.Design? = nil
+    ) -> some View {
+        modifier(GrownFont(size: size, style: style, weight: weight, design: design))
+    }
+
+    // grownWidth sets a column width that grows the way the text style does.
+    func grownWidth(_ width: CGFloat, relativeTo style: Font.TextStyle, alignment: Alignment = .center) -> some View {
+        modifier(GrownWidth(width: width, style: style, alignment: alignment))
     }
 }
 

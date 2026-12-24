@@ -316,6 +316,7 @@ struct WeekAhead: View {
     let forecast: Forecast
     @State private var selected: DayPlan?
     @Environment(\.cardFills) private var fills
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         let days = FlightWeek.plans(for: forecast)
@@ -324,10 +325,10 @@ struct WeekAhead: View {
             VStack(alignment: .leading, spacing: 12) {
                 Rectangle().fill(Theme.hair).frame(height: 1).padding(.vertical, 4)
                 Text("THE WEEK AHEAD")
-                    .typeFont(size: 11, weight: .semibold).kerning(1.2)
+                    .typeFont(size: 11, relativeTo: .caption, weight: .semibold).kerning(1.2)
                     .foregroundStyle(Theme.muted)
                 Text(read)
-                    .typeFont(size: 16, weight: .regular, design: .serif)
+                    .typeFont(size: 16, relativeTo: .callout, weight: .regular, design: .serif)
                     .foregroundStyle(Theme.text)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
@@ -343,7 +344,10 @@ struct WeekAhead: View {
                         }
                     }
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
+                    // The columns widen with the words, so the grid drops from
+                    // three to two to one by itself.
+                    let narrowest = grownSize(96, relativeTo: .caption, at: textSize)
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: narrowest), spacing: 8)], spacing: 8) {
                         dayButtons(days, bestID: bestID)
                     }
                 }
@@ -382,18 +386,20 @@ struct WeekAhead: View {
         let showBest = isBest && dp.grade == "Good" && !dp.staysIn
         let label = showBest ? "Best" : dp.label
         let tint = showBest ? Theme.green : dp.tint
+        let across = FlightLayout(textSize) == .across
         return VStack(alignment: .leading, spacing: 4) {
             Text(FlightWeek.shortDay(dp.date))
-                .typeFont(size: 14, weight: .semibold)
+                .typeFont(size: 14, relativeTo: .footnote, weight: .semibold)
                 .foregroundStyle(Theme.text)
             ViewThatFits(in: .horizontal) {
                 Text(label.uppercased())
                 Text((Self.shortLabels[label] ?? label).uppercased())
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(across ? 0.8 : 1)
+                    .fixedSize(horizontal: false, vertical: !across)
             }
-            .typeFont(size: 11, weight: .bold).kerning(0.5)
+            .typeFont(size: 11, relativeTo: .caption, weight: .bold).kerning(0.5)
             .foregroundStyle(tint)
-            .lineLimit(1)
+            .lineLimit(across ? 1 : nil)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 10)
@@ -440,8 +446,12 @@ struct DayPlanSheet: View {
 // DayStatsRow shows a day's headline numbers: the odds of rain or snow, peak UV, and top wind.
 struct DayStatsRow: View {
     let day: DailyPoint
+    @Environment(\.dynamicTypeSize) private var textSize
+
     var body: some View {
-        HStack(spacing: 10) {
+        let layout = FlightLayout(textSize) == .stacked
+            ? AnyLayout(VStackLayout(spacing: 10)) : AnyLayout(HStackLayout(spacing: 10))
+        layout {
             let falls = HourKind(condition: day.condition, precipMM: 0)?.word ?? "rain"
             stat(
                 icon: falls == "rain" ? "umbrella.fill" : fallsIcon(falls), tint: Theme.rain,
@@ -451,16 +461,20 @@ struct DayStatsRow: View {
                 stat(icon: "wind", tint: Theme.teal, value: "\(mph(w))", unit: unitSpeed())
             }
         }
+        .fixedSize(horizontal: false, vertical: FlightLayout(textSize) != .across)
     }
 
     // stat is one labeled figure in the row.
     private func stat(icon: String, tint: Color, value: String, unit: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Image(systemName: icon).typeFont(size: 14).foregroundStyle(tint)
-            Text(value).typeFont(size: 17, weight: .semibold, design: .serif).foregroundStyle(Theme.text)
-            unitText(unit).typeFont(size: 11).foregroundStyle(Theme.muted)
+            Image(systemName: icon).typeFont(size: 14, relativeTo: .footnote).foregroundStyle(tint)
+            Text(value).typeFont(size: 17, relativeTo: .body, weight: .semibold, design: .serif).foregroundStyle(Theme.text)
+            unitText(unit).typeFont(size: 11, relativeTo: .caption).foregroundStyle(Theme.muted)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // The symbols differ in height, which shows once they grow, so the
+        // boxes match the tallest.
+        .frame(
+            maxWidth: .infinity, maxHeight: FlightLayout(textSize) == .across ? nil : .infinity, alignment: .topLeading)
         .padding(12)
         .background(Theme.elevated, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
@@ -477,16 +491,16 @@ struct WindowPick: View {
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: trouble?.hazard.falling.icon ?? "figure.walk").typeFont(size: 15).foregroundStyle(tint)
+        MarkedWords {
+            Image(systemName: trouble?.hazard.falling.icon ?? "figure.walk").typeFont(size: 15, relativeTo: .callout).foregroundStyle(tint)
+        } words: {
             VStack(alignment: .leading, spacing: 2) {
-                Text(trouble?.label ?? "Best window").typeFont(size: 11, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
+                Text(trouble?.label ?? "Best window").typeFont(size: 11, relativeTo: .caption, weight: .semibold).kerning(0.5).foregroundStyle(Theme.muted)
                 Text(line)
                     .typeFont(.subheadline).foregroundStyle(Theme.text).fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
         }
-        .padding(14).frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
         .background { TintedTile(tint: tint) }
     }
 }
