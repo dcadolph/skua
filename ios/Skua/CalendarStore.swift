@@ -1,3 +1,4 @@
+import Combine
 import EventKit
 import Foundation
 
@@ -16,49 +17,32 @@ struct CalEvent: Identifiable, Equatable {
     let location: String?
 }
 
-// CalendarStore reads the device calendar with permission and exposes the next
-// stretch of timed events, so the flight plan can put weather on your actual day.
+// CalendarSource is the calendar the store reads, so tests can stand in for
+// the device's own.
 @MainActor
-final class CalendarStore: ObservableObject {
-    // events is the upcoming timed events, soonest first.
-    @Published var events: [CalEvent] = []
-    // authorized reports whether calendar access was granted.
-    @Published var authorized = false
+protocol CalendarSource: AnyObject {
+    // canRead reports whether the person has given full calendar access.
+    var canRead: Bool { get }
+    // askAccess raises the system's question the first time, and answers
+    // whether access is given.
+    func askAccess() async -> Bool
+    // events lists the timed events between two moments, across all calendars.
+    func events(from start: Date, to end: Date) -> [CalEvent]
+}
 
-    // nextEvent is the soonest event starting within the next eighteen hours, for
-    // the bird to weather-check. Nil when nothing is coming up that soon.
-    var nextEvent: CalEvent? {
-        let now = Date()
-        let horizon = now.addingTimeInterval(18 * 3600)
-        return events.first { $0.start > now && $0.start < horizon }
-    }
-
+// DeviceCalendar is the device's own calendar.
+@MainActor
+final class DeviceCalendar: CalendarSource {
     private let store = EKEventStore()
 
-    init() {
-        #if DEBUG
-        if let sample = ShotFixture.events() { events = sample }
-        #endif
+    var canRead: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+
+    func askAccess() async -> Bool {
+        (try? await store.requestFullAccessToEvents()) ?? false
     }
 
-    // request asks for calendar access once and loads events on grant. It is safe
-    // to call every launch; the system only prompts the first time.
-    func request() {
-        store.requestFullAccessToEvents { [weak self] granted, _ in
-            Task { @MainActor in
-                self?.authorized = granted
-                if granted { self?.load() }
-            }
-        }
-    }
-
-    // load pulls the next ten days of timed events across all calendars,
-    // events already under way included. Each reader picks its own window.
-    func load() {
-        let now = Date()
-        let predicate = store.predicateForEvents(
-            withStart: now, end: now.addingTimeInterval(10 * 86400), calendars: nil)
-        let found: [CalEvent] = store.events(matching: predicate)
+    func events(from start: Date, to end: Date) -> [CalEvent] {
+        store.events(matching: store.predicateForEvents(withStart: start, end: end, calendars: nil))
             .filter { !$0.isAllDay }
             .compactMap { ev in
                 guard let start = ev.startDate, let end = ev.endDate, let title = ev.title, !title.isEmpty
@@ -66,8 +50,92 @@ final class CalendarStore: ObservableObject {
                 let id = ev.eventIdentifier ?? "\(Int(start.timeIntervalSince1970))-\(title)"
                 return CalEvent(id: id, title: title, start: start, end: end, location: ev.location)
             }
-            .sorted { $0.start < $1.start }
-        events = Array(found.prefix(80))
+    }
+}
+
+// CalendarStore reads the device calendar with permission and exposes the next
+// stretch of timed events, so the flight plan can put weather on your actual day.
+@MainActor
+final class CalendarStore: ObservableObject {
+    // events is the upcoming timed events, soonest first.
+    @Published private(set) var events: [CalEvent] = []
+    // authorized reports whether calendar access was granted.
+    @Published private(set) var authorized = false
+
+    // nextEvent is the soonest event starting within the next eighteen hours, for
+    // the bird to weather-check. Nil when nothing is coming up that soon.
+    var nextEvent: CalEvent? {
+        let now = now()
+        let horizon = now.addingTimeInterval(18 * 3600)
+        return events.first { $0.start > now && $0.start < horizon }
+    }
+
+    // source is the calendar read.
+    private let source: CalendarSource
+    // settle is how long the calendar must stay quiet after a change before it
+    // is read, since a sync sends several notices together.
+    private let settle: Duration
+    // now tells the time.
+    private let now: () -> Date
+    // fixed keeps a debug capture's sample events in place of the calendar.
+    private var fixed = false
+    // changes listens for the system's calendar change notice.
+    private var changes: AnyCancellable?
+    // pending is the read waiting for the calendar to go quiet, nil when none is.
+    private var pending: Task<Void, Never>?
+
+    // init starts empty and listens for calendar changes. Nothing is read until
+    // refresh, request, or a change.
+    init(source: CalendarSource? = nil, settle: Duration = .seconds(1), now: @escaping () -> Date = Date.init) {
+        self.source = source ?? DeviceCalendar()
+        self.settle = settle
+        self.now = now
+        #if DEBUG
+        if let sample = ShotFixture.events() {
+            events = sample
+            fixed = true
+        }
+        #endif
+        changes = NotificationCenter.default.publisher(for: .EKEventStoreChanged)
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in
+                MainActor.assumeIsolated { self?.changed() }
+            }
+    }
+
+    // changed reads the events once the calendar has been quiet for a moment.
+    private func changed() {
+        pending?.cancel()
+        pending = Task { [weak self, settle] in
+            try? await Task.sleep(for: settle)
+            guard !Task.isCancelled else { return }
+            self?.refresh()
+        }
+    }
+
+    // request asks for calendar access once and loads events on grant. It is safe
+    // to call every launch; the system only prompts the first time.
+    func request() {
+        Task {
+            _ = await source.askAccess()
+            refresh()
+        }
+    }
+
+    // refresh reads the next ten days of timed events, events already under way
+    // included. Each reader picks its own window. Without access the list is
+    // empty, and the system's question is never raised from here. The same
+    // events as before announce nothing, so an unchanged calendar redraws nothing.
+    func refresh() {
+        guard !fixed else { return }
+        let allowed = source.canRead
+        if authorized != allowed { authorized = allowed }
+        let from = now()
+        let found = allowed
+            ? Array(source.events(from: from, to: from.addingTimeInterval(10 * 86400))
+                .sorted { $0.start < $1.start }.prefix(80))
+            : []
+        if events != found { events = found }
     }
 }
 

@@ -71,6 +71,7 @@ struct ContentView: View {
                 RainAlert.forgetForCapture()
                 #endif
             }
+            calendar.refresh()
             await store.load(level: level, next: calendar.nextEvent)
             #if DEBUG
             await WidgetGallery.run(store)
@@ -124,6 +125,7 @@ struct ContentView: View {
             guard phase == .active else { return }
             Task { await RainActivityController.sweep() }
             style.refresh()
+            calendar.refresh()
             Task { await store.reloadIfStale(level: level, next: calendar.nextEvent) }
         }
         .onReceive(NotificationCenter.default.publisher(for: WatchLink.settingsChanged)) { _ in

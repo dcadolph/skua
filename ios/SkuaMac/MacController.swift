@@ -111,6 +111,7 @@ final class MacController: ObservableObject {
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .sink { [weak self] _ in Task { await self?.refreshIfStale() } }
             .store(in: &subscriptions)
+        calendar.refresh()
         Task { await load() }
         Task { await refreshLoop() }
     }
@@ -187,7 +188,9 @@ final class MacController: ObservableObject {
     // refreshIfStale reloads whatever has aged past its limit: the forecast
     // after ten minutes, the ten-day hours after thirty, each place's glance
     // after twenty. It runs on a timer, on wake, and when the app comes forward.
+    // The calendar is read first, so Bonxie's line has the right next event.
     func refreshIfStale() async {
+        calendar.refresh()
         await store.reloadIfStale(level: level, next: calendar.nextEvent)
         await tenDay.load(store.coordinate, fallback: store.forecast?.hourly ?? [])
         await refreshGlances()
