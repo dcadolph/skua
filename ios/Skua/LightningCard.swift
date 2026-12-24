@@ -27,7 +27,7 @@ struct LightningCard: View {
                 Spacer(minLength: 0)
             }
             meter(color: color)
-            HStack(spacing: 16) {
+            StatLine(columns: 3, spacing: 16) {
                 if lightning.hasNext {
                     Stat(
                         label: lightning.imminent ? "Storm imminent" : "Next storm",

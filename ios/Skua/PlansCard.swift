@@ -111,7 +111,7 @@ struct PlansCard: View {
             Text(v.line)
                 .typeFont(.footnote, design: .serif)
                 .foregroundStyle(Theme.text)
-            SideRow(spacing: 14) {
+            StatLine(columns: 2, spacing: 14) {
                 Stat(label: "Temps", value: tempRange(v.lo, v.hi), icon: "thermometer.medium", tint: Theme.accent)
                 Stat(label: v.falls.capitalized, value: "\(v.chance)%", icon: fallsIcon(v.falls), tint: Theme.rain)
                 Stat(label: "Gusts", value: "\(v.gustMax) \(unitSpeed())", icon: "wind", tint: Theme.green)

@@ -364,26 +364,29 @@ struct Stat: View {
     let value: String
     var icon: String? = nil
     var tint: Color = Theme.muted
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        let layout = TextLayout(textSize)
+        let square = grownSize(24, relativeTo: .caption, at: textSize)
         HStack(spacing: 8) {
             if let icon {
                 Image(systemName: icon)
-                    .typeFont(size: 11, weight: .semibold)
+                    .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                     .foregroundStyle(tint)
-                    .frame(width: 24, height: 24)
+                    .frame(width: square, height: square)
                     .background(tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 7))
             }
             VStack(alignment: .leading, spacing: 1) {
                 Text(label.uppercased())
-                    .typeFont(size: 9.5, weight: .medium)
+                    .typeFont(size: 9.5, relativeTo: .caption, weight: .medium)
                     .kerning(0.5)
                     .foregroundStyle(Theme.muted)
                 unitText(value)
                     .typeFont(.subheadline, weight: .semibold)
                     .foregroundStyle(Theme.text)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .lineLimit(layout == .across ? 1 : nil)
+                    .minimumScaleFactor(layout == .across ? 0.7 : 1)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -405,7 +408,7 @@ struct AirCard: View {
                     Text("US AQI").typeFont(.caption).foregroundStyle(Theme.muted)
                 }
             }
-            SideRow(spacing: 18) {
+            StatLine(columns: 2, spacing: 18) {
                 Stat(label: "PM2.5", value: String(format: "%.1f", air.pm25))
                 Stat(label: "PM10", value: String(format: "%.0f", air.pm10))
                 Stat(label: "Ozone", value: String(format: "%.0f", air.ozone))
@@ -577,7 +580,7 @@ struct MarineCard: View {
 
     var body: some View {
         GlassSection(title: "Sea state", icon: "water.waves", tint: Theme.cyan) {
-            HStack(spacing: 18) {
+            StatLine(columns: 3, spacing: 18) {
                 Stat(label: "Waves", value: height(marine.waveHeightM), icon: "water.waves", tint: Theme.cyan)
                 Stat(label: "Swell", value: height(marine.swellHeightM), icon: "water.waves.and.arrow.down", tint: Theme.teal)
                 Stat(label: "Period", value: "\(Int(marine.wavePeriodS.rounded())) s", icon: "timer", tint: Theme.muted)

@@ -16,6 +16,16 @@ final class PageLargeTextTests: XCTestCase {
         return (s as NSString).size(withAttributes: [.font: font]).width
     }
 
+    // testStatColumns checks three stats a line become two and then one, and two
+    // stay two until the accessibility sizes.
+    func testStatColumns() {
+        for size in DynamicTypeSize.allCases {
+            let want = size.isAccessibilitySize ? (1, 1) : size > .large ? (2, 2) : (3, 2)
+            XCTAssertEqual(statColumns(3, at: size), want.0, "three at \(size)")
+            XCTAssertEqual(statColumns(2, at: size), want.1, "two at \(size)")
+        }
+    }
+
     // testDayColumnsHoldTheirWidestValue checks no column of the 7-day card is
     // narrower than the widest thing it can hold.
     func testDayColumnsHoldTheirWidestValue() {

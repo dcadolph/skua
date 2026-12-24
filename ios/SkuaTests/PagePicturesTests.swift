@@ -29,6 +29,26 @@ final class PagePicturesTests: XCTestCase {
             minutely: nil, hourly: [], daily: days)
     }
 
+    // cards is each card to draw besides the 7-day one, by name.
+    private var cards: [(String, AnyView)] {
+        let now = Date()
+        return [
+            ("air", AnyView(AirCard(air: AirQuality(
+                time: now, category: "Unhealthy for sensitive groups", usAqi: 142, pm25: 52.4, pm10: 118, ozone: 104,
+                no2: 38, uvIndex: 8)))),
+            ("lightning", AnyView(LightningCard(lightning: Lightning(
+                risk: "high", level: 3, imminent: true, next: now.addingTimeInterval(5400), hasNext: true,
+                peakCapeJPerKg: 2850, stormHours: 11, headline: "Storms are close. Stay near shelter.")))),
+            ("marine", AnyView(MarineCard(marine: Marine(
+                available: true, time: now, waveHeightM: 3.4, waveDirectionDeg: 200, wavePeriodS: 12,
+                swellHeightM: 3.1, swellPeriodS: 13)))),
+            ("pills", AnyView(VStack(alignment: .leading, spacing: 6) {
+                FactPill(icon: "umbrella.fill", tint: Theme.rain, text: "Thunderstorms likely around 4 PM, easing by 9 PM")
+                FactPill(icon: "sunset.fill", tint: Theme.amber, text: "Sunset 5:42 PM, in 3h 12m")
+            })),
+        ]
+    }
+
     // draw writes one view to a PNG at an iPhone SE's width.
     private func draw(_ view: some View, height: CGFloat, to file: URL) throws {
         PlaceClock.zone = .current
@@ -73,6 +93,15 @@ final class PagePicturesTests: XCTestCase {
                     }
                     .padding(16).background(Theme.page).dynamicTypeSize(size), height: 600 * tall,
                     to: root.appendingPathComponent("daily-\(style)-\(name).png"))
+            }
+            for (card, view) in cards {
+                try draw(
+                    VStack {
+                        view
+                        Spacer(minLength: 0)
+                    }
+                    .padding(16).background(Theme.page).dynamicTypeSize(size), height: 600 * tall,
+                    to: root.appendingPathComponent("\(card)-\(name).png"))
             }
         }
     }

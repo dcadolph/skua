@@ -394,9 +394,38 @@ struct SideRow<Content: View>: View {
     }
 }
 
-// StatGrid lays stats out in even columns, one at the accessibility text sizes.
+// statColumns is how many stats share a line: as many as asked up to the default
+// text size, no more than two above it, and one at the accessibility sizes.
+func statColumns(_ columns: Int, at textSize: DynamicTypeSize) -> Int {
+    switch TextLayout(textSize) {
+    case .across: columns
+    case .rows: min(columns, 2)
+    case .stacked: 1
+    }
+}
+
+// StatLine sets a few stats on one line, and in a grid above the default text
+// size, where one line has no room for them.
+struct StatLine<Content: View>: View {
+    // columns is the most stats that share a line of the grid.
+    let columns: Int
+    // spacing is the gap between stats on the one line.
+    let spacing: CGFloat
+    @ViewBuilder let content: Content
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    var body: some View {
+        if TextLayout(textSize) == .across {
+            HStack(spacing: spacing) { content }
+        } else {
+            StatGrid(columns: columns, spacing: 12) { content }
+        }
+    }
+}
+
+// StatGrid lays stats out in even columns, fewer as the text grows.
 struct StatGrid<Content: View>: View {
-    // columns is how many stats share a line at every other text size.
+    // columns is how many stats share a line up to the default text size.
     let columns: Int
     // spacing is the gap between lines.
     let spacing: CGFloat
@@ -405,7 +434,9 @@ struct StatGrid<Content: View>: View {
 
     var body: some View {
         LazyVGrid(
-            columns: Array(repeating: GridItem(.flexible()), count: textSize.isAccessibilitySize ? 1 : columns),
+            columns: Array(
+                repeating: GridItem(.flexible(), alignment: TextLayout(textSize) == .across ? nil : .top),
+                count: statColumns(columns, at: textSize)),
             spacing: spacing
         ) { content }
     }
@@ -480,20 +511,24 @@ struct FactPill: View {
     let text: String
     // onSky brightens the text and deepens the chip over a bright sky.
     var onSky = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        let layout = TextLayout(textSize)
+        let shape = layout == .stacked
+            ? AnyShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) : AnyShape(Capsule())
         HStack(spacing: 5) {
             Image(systemName: icon)
-                .typeFont(size: 10, weight: .semibold)
+                .typeFont(size: 10, relativeTo: .caption, weight: .semibold)
                 .foregroundStyle(tint)
             Text(text)
-                .typeFont(size: 11, weight: .medium)
+                .typeFont(size: 11, relativeTo: .caption, weight: .medium)
                 .foregroundStyle(onSky ? .white.opacity(0.9) : Theme.muted)
-                .lineLimit(1)
+                .lineLimit(layout == .across ? 1 : nil)
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 6)
-        .background(Color.black.opacity(onSky ? 0.32 : 0.25), in: Capsule())
+        .padding(.horizontal, layout == .stacked ? 12 : 9)
+        .padding(.vertical, layout == .stacked ? 9 : 6)
+        .background(Color.black.opacity(onSky ? 0.32 : 0.25), in: shape)
     }
 }
 
@@ -681,7 +716,7 @@ struct GlassSection<Content: View>: View {
                 HStack(spacing: 7) {
                     if let icon {
                         Image(systemName: icon)
-                            .typeFont(size: 12, weight: .semibold)
+                            .typeFont(size: 12, relativeTo: .subheadline, weight: .semibold)
                             .foregroundStyle(tint)
                     }
                     Text(title)
