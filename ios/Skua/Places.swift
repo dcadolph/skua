@@ -33,34 +33,46 @@ struct GeoResult: Codable, Identifiable {
     }
 }
 
-// geoSearch queries the free Open-Meteo geocoder.
-func geoSearch(_ query: String) async -> [GeoResult] {
+// geoSearch queries the free Open-Meteo geocoder. It returns nil when no answer
+// came, which is not the same as a name nobody knows.
+func geoSearch(_ query: String) async -> [GeoResult]? {
     var comps = URLComponents(string: "https://geocoding-api.open-meteo.com/v1/search")!
     comps.queryItems = [
         URLQueryItem(name: "name", value: query),
         URLQueryItem(name: "count", value: "8"),
     ]
     struct Response: Codable { let results: [GeoResult]? }
-    guard let (data, _) = try? await URLSession.shared.data(from: comps.url!),
+    // A person is watching an empty list, so a stalled lookup is given up early.
+    guard let (data, reply) = try? await URLSession.shared.data(for: URLRequest(url: comps.url!, timeoutInterval: 10)),
+        (reply as? HTTPURLResponse)?.statusCode == 200,
         let resp = try? JSONDecoder().decode(Response.self, from: data)
-    else { return [] }
+    else { return nil }
     return resp.results ?? []
 }
 
 // freshPlaces waits for typing to pause, then looks the name up. It returns nil
 // when a newer query canceled this one, so a late reply never replaces the
-// newer results.
+// newer results. A lookup that gets no answer is asked twice more, since typing
+// has stopped and nothing else would ask again.
 func freshPlaces(
     _ query: String,
     pause: Duration = .milliseconds(250),
-    search: (String) async -> [GeoResult] = geoSearch
+    again: Duration = .seconds(1),
+    search: (String) async -> [GeoResult]? = geoSearch
 ) async -> [GeoResult]? {
     let trimmed = query.trimmingCharacters(in: .whitespaces)
     guard trimmed.count >= 2 else { return [] }
     try? await Task.sleep(for: pause)
     guard !Task.isCancelled else { return nil }
-    let found = await search(trimmed)
-    return Task.isCancelled ? nil : found
+    for wait in [again, again, nil] {
+        let found = await search(trimmed)
+        guard !Task.isCancelled else { return nil }
+        if let found { return found }
+        guard let wait else { break }
+        try? await Task.sleep(for: wait)
+        guard !Task.isCancelled else { return nil }
+    }
+    return []
 }
 
 // PlacesStore persists the saved location list.

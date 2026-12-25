@@ -2,7 +2,7 @@ import XCTest
 
 @testable import Skua
 
-// PlaceSearchTests covers place search replies that arrive out of order.
+// PlaceSearchTests covers place search replies that arrive out of order or not at all.
 @MainActor
 final class PlaceSearchTests: XCTestCase {
     // place builds one search result.
@@ -38,6 +38,37 @@ final class PlaceSearchTests: XCTestCase {
         late?.resume(returning: [place(1, "Eu")])
         await first.value
         XCTAssertEqual(shown.map(\.name), ["Eugene"])
+    }
+
+    // A lookup that gets no answer is asked again, and gives up after three.
+    func testNoAnswerAsksAgain() async {
+        let eugene = place(2, "Eugene")
+        var asked = 0
+        let found = await freshPlaces("Eugene", pause: .zero, again: .zero) { _ in
+            asked += 1
+            return asked < 3 ? nil : [eugene]
+        }
+        XCTAssertEqual(found?.map(\.name), ["Eugene"])
+        XCTAssertEqual(asked, 3)
+
+        asked = 0
+        let none = await freshPlaces("Eugene", pause: .zero, again: .zero) { _ in
+            asked += 1
+            return nil
+        }
+        XCTAssertEqual(none?.count, 0)
+        XCTAssertEqual(asked, 3)
+    }
+
+    // A name nobody knows is an answer, so it is asked once.
+    func testUnknownNameAsksOnce() async {
+        var asked = 0
+        let found = await freshPlaces("Zzyzzx", pause: .zero, again: .zero) { _ in
+            asked += 1
+            return []
+        }
+        XCTAssertEqual(found?.count, 0)
+        XCTAssertEqual(asked, 1)
     }
 
     // A query too short to search clears the list without asking.
