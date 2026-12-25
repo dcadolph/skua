@@ -315,39 +315,106 @@ struct GraphCard: View {
     }
 }
 
-// NowcastCard is the next two hours of fine-grained rain, shown only when rain
+// NowcastBars is what the Nowcast chart draws for a run of 15-minute points: the
+// amounts in the chosen units, the scale that holds them, and the words above.
+struct NowcastBars {
+    // points is the rain ahead, each point's time the start of its span.
+    let points: [MinutelyPoint]
+    // imperial picks inches over millimeters.
+    var imperial = imperialUnits()
+
+    // barShare is the part of a point's span its bar covers, leaving a gap.
+    static let barShare = 0.7
+    // leastTopMM is the least depth the scale reaches, so a trickle reads as a
+    // trickle and never fills the chart.
+    static let leastTopMM = 0.5
+    // headroom is how far the scale runs past its top amount, as a multiple, so
+    // the top label is whole.
+    static let headroom = 1.3
+    // leastBar is the share of the scale the smallest bar takes, about 2 points
+    // of the shortest chart.
+    static let leastBar = 0.05
+    // labelRoom is the share of the chart a time label needs to its right.
+    static let labelRoom = 0.22
+
+    // unit is the label for the amounts.
+    var unit: String { imperial ? "in per 15 min" : "mm per 15 min" }
+
+    // words is how far ahead the points reach.
+    var words: String {
+        let minutes = Int((Double(points.count) * Nowcast.bucket / 60).rounded())
+        if minutes == 60 { return "Next hour" }
+        return minutes % 60 == 0 ? "Next \(minutes / 60) hours" : "Next \(minutes) min"
+    }
+
+    // wet is the points that get a bar.
+    var wet: [MinutelyPoint] { points.filter { $0.precipMM > 0 } }
+
+    // times runs from the first point to the end of the last one's span.
+    var times: ClosedRange<Date> {
+        let start = points.first?.time ?? .distantPast
+        return start...(points.last?.time ?? start).addingTimeInterval(Nowcast.bucket)
+    }
+
+    // amount is a depth in the chosen units.
+    func amount(_ mm: Double) -> Double { imperial ? mm * 0.0393701 : mm }
+
+    // scale is the amounts the chart covers, with room above the tallest bar.
+    var scale: ClosedRange<Double> {
+        0...amount(max(points.map(\.precipMM).max() ?? 0, Self.leastTopMM)) * Self.headroom
+    }
+
+    // height is how far up the scale a point's bar reaches.
+    func height(_ p: MinutelyPoint) -> Double {
+        max(amount(p.precipMM), scale.upperBound * Self.leastBar)
+    }
+
+    // end is when a point's bar stops.
+    func end(_ p: MinutelyPoint) -> Date { p.time.addingTimeInterval(Nowcast.bucket * Self.barShare) }
+
+    // spoken is a point's amount for VoiceOver.
+    func spoken(_ p: MinutelyPoint) -> String {
+        if imperial, amount(p.precipMM) < 0.005 { return "under 0.01 in" }
+        if !imperial, p.precipMM < 0.05 { return "under 0.1 mm" }
+        return rainText(p.precipMM, imperial: imperial)
+    }
+
+    // ticks is the times to label on the place's clock: quarter hours up to an
+    // hour ahead and half hours past it, leaving out one too near the end for
+    // its label to fit.
+    func ticks(zone: TimeZone = PlaceClock.zone) -> [Date] {
+        let length = times.upperBound.timeIntervalSince(times.lowerBound)
+        let step: TimeInterval = length > 3600 ? 1800 : 900
+        let shift = TimeInterval(zone.secondsFromGMT(for: times.lowerBound))
+        let first = ((times.lowerBound.timeIntervalSince1970 + shift) / step).rounded(.up) * step - shift
+        let last = times.upperBound.timeIntervalSince1970 - length * Self.labelRoom
+        return stride(from: first, through: last, by: step).map(Date.init(timeIntervalSince1970:))
+    }
+}
+
+// NowcastCard is the next hour or two of fine-grained rain, shown only when rain
 // is actually in play.
 struct NowcastCard: View {
     let minutely: [MinutelyPoint]
     @Environment(\.cardFills) private var fills
 
     var body: some View {
-        if minutely.contains(where: { $0.precipMM > 0 }) {
+        let bars = NowcastBars(points: minutely)
+        if !bars.wet.isEmpty {
             GlassSection(title: "Nowcast", icon: "umbrella.fill", tint: Theme.rain) {
-                SideRow(alignment: .firstTextBaseline, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Circle().fill(Theme.rain).frame(width: 8, height: 8)
-                        Text("Rain intensity")
-                            .typeFont(.headline)
-                            .foregroundStyle(Theme.rain)
-                    }
-                    Text("in per 15 min")
-                        .typeFont(.caption)
-                        .foregroundStyle(Theme.muted)
-                    Spacer()
-                    Text("Next 2 hours")
-                        .typeFont(.footnote)
-                        .foregroundStyle(Theme.muted)
-                }
-                Chart(minutely, id: \.time) { p in
-                    BarMark(
-                        x: .value("Time", p.time),
-                        y: .value("Rain", p.precipMM * 0.0393701),
-                        width: .ratio(0.7))
+                heading(bars)
+                Chart(bars.wet, id: \.time) { p in
+                    RectangleMark(
+                        xStart: .value("Start", p.time), xEnd: .value("End", bars.end(p)),
+                        yStart: .value("Dry", 0), yEnd: .value("Rain", bars.height(p)))
                     .foregroundStyle(Theme.rain.opacity(0.85))
+                    .accessibilityLabel(p.time.formatted(Date.placeStyle.hour().minute()))
+                    .accessibilityValue(bars.spoken(p))
                 }
+                .chartXScale(domain: bars.times)
+                .chartYScale(domain: bars.scale)
                 .chartXAxis {
-                    AxisMarks(values: .stride(by: .minute, count: 30)) { _ in
+                    AxisMarks(values: bars.ticks()) { _ in
                         AxisGridLine().foregroundStyle(Theme.hair)
                         AxisValueLabel(format: Date.placeStyle.hour().minute())
                             .foregroundStyle(Theme.muted)
@@ -359,9 +426,42 @@ struct NowcastCard: View {
                     }
                 }
                 .cardHeight(80, fills: fills)
-                .clipped()
                 // The time labels stop growing where they would run together.
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
+            }
+        }
+    }
+
+    // heading names the chart, its unit, and its reach on one line, or on two or
+    // three when they do not fit.
+    private func heading(_ bars: NowcastBars) -> some View {
+        let name = HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Circle().fill(Theme.rain).frame(width: 8, height: 8)
+            Text("Rain intensity")
+                .typeFont(.headline)
+                .foregroundStyle(Theme.rain)
+        }
+        let unit = Text(bars.unit).typeFont(.caption).foregroundStyle(Theme.muted)
+        let reach = Text(bars.words).typeFont(.footnote).foregroundStyle(Theme.muted)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                name
+                unit
+                Spacer(minLength: 0)
+                reach
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                name
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    unit
+                    Spacer(minLength: 0)
+                    reach
+                }
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                name
+                unit
+                reach
             }
         }
     }

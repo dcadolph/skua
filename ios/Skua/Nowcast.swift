@@ -55,7 +55,7 @@ enum Nowcast {
     static let span: TimeInterval = 3600
 
     // bucket is the width of one point in the 15-minute series.
-    private static let bucket: TimeInterval = 15 * 60
+    static let bucket: TimeInterval = 15 * 60
 
     // series returns the minute-by-minute intensity and chance from now to the
     // end of the nowcast, at most an hour. A 15-minute point is spread evenly

@@ -43,11 +43,22 @@ final class PagePicturesTests: XCTestCase {
             datum: "MLLW", units: "ft", events: events)
     }
 
-    // rain is the next two hours in 15-minute points, wet in the middle.
-    private var rain: [MinutelyPoint] {
-        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(9 * 3600)
-        return [0, 0.6, 1.8, 2.4, 1.2, 0.4, 0, 0].enumerated().map { i, mm in
+    // rain is 15-minute points from late morning, one for each depth.
+    private func rain(_ depths: [Double]) -> [MinutelyPoint] {
+        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(10 * 3600 + 420)
+        return depths.enumerated().map { i, mm in
             MinutelyPoint(time: start.addingTimeInterval(Double(i) * 900), precipMM: mm)
+        }
+    }
+
+    // showers is a day of hours whose chance of rain climbs and falls.
+    private var showers: [HourlyPoint] {
+        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(10 * 3600)
+        return (0..<25).map { i in
+            HourlyPoint(
+                time: start.addingTimeInterval(Double(i) * 3600), condition: "Rain", tempC: 20, apparentTempC: nil,
+                precipMM: 1, windKph: 8, windGustKph: nil, windDirDeg: nil, humidity: nil, pressureHPa: nil,
+                dewPointC: nil, cloudCover: nil, uvIndex: nil, precipProb: 100 - abs(i - 12) * 8)
         }
     }
 
@@ -63,7 +74,12 @@ final class PagePicturesTests: XCTestCase {
             ("comfort", AnyView(ComfortCard(current: sky))),
             ("tides", AnyView(TideCard(tides: shore))),
             ("gauges", AnyView(GaugesCard(current: sky, hours: [], today: week.daily.first))),
-            ("nowcast", AnyView(NowcastCard(minutely: rain))),
+            ("nowcast", AnyView(VStack {
+                NowcastCard(minutely: rain([0, 0.6, 1.8, 2.4, 1.2, 0.4, 0, 0]))
+                NowcastCard(minutely: rain([12, 18.5, 0.02, 3]))
+                NowcastCard(minutely: rain([0, 0.02, 0.1, 0.15]))
+            })),
+            ("graph", AnyView(GraphCard(hours: showers, seriesID: "rain", onSeriesChange: { _ in }))),
             ("credit", AnyView(WeatherCredit(source: WeatherKitProvider.source))),
         ]
         return small + [
@@ -137,6 +153,17 @@ final class PagePicturesTests: XCTestCase {
                     .padding(16).background(Theme.page).dynamicTypeSize(size), height: 600 * tall,
                     to: root.appendingPathComponent("\(card)-\(name).png"))
             }
+            UserDefaults.standard.set(false, forKey: "skua.imperial")
+            for (card, view) in cards where card == "nowcast" {
+                try draw(
+                    VStack {
+                        view
+                        Spacer(minLength: 0)
+                    }
+                    .padding(16).background(Theme.page).dynamicTypeSize(size), height: 600 * tall,
+                    to: root.appendingPathComponent("\(card)-metric-\(name).png"))
+            }
+            UserDefaults.standard.set(true, forKey: "skua.imperial")
         }
     }
 }
