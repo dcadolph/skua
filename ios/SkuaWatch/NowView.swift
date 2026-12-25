@@ -15,6 +15,8 @@ struct NowPage: View {
     var warnings: [WeatherAlert] = []
     // unchecked reports that the last check for warnings failed.
     var unchecked = false
+    // again is the check the page's foot runs when it is tapped.
+    let again: CheckAgain
 
     var body: some View {
         Group {
@@ -94,8 +96,7 @@ struct NowPage: View {
             }
             Spacer(minLength: 0)
             if keeps(.air) { AirLine(fc: fc, now: Date()) }
-            if unchecked { UncheckedLine() }
-            if keeps(.age) { AgeLine(fc: fc) }
+            CheckLine(fc: fc, unchecked: unchecked, aged: keeps(.age), again: again)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -134,15 +135,22 @@ struct AirLine: View {
 struct AgeLine: View {
     // fc is the forecast whose age is shown.
     let fc: Forecast
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         TimelineView(.everyMinute) { ctx in
-            let age = WatchCache.age(fc, now: ctx.date)
-            let stale = age > WatchCache.staleAfter
-            Text("As of \(fc.current.time.placeTime)" + (age >= 60 ? ", \(WatchCache.ageLabel(age)) ago" : ""))
+            Text(Self.words(fc, now: ctx.date))
                 .font(.caption2)
-                .foregroundStyle(stale ? Theme.amber : Theme.muted)
+                .foregroundStyle(WatchCache.age(fc, now: ctx.date) > WatchCache.staleAfter ? Theme.amber : Theme.muted)
+                .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
+                .minimumScaleFactor(0.7)
         }
+    }
+
+    // words are the line's text, like "As of 6:45 PM, 12m ago".
+    static func words(_ fc: Forecast, now: Date) -> String {
+        let age = WatchCache.age(fc, now: now)
+        return "As of \(fc.current.time.placeTime)" + (age >= 60 ? ", \(WatchCache.ageLabel(age)) ago" : "")
     }
 }
 

@@ -80,7 +80,8 @@ struct WatchRoot: View {
                 #endif
             } else if let fc = store.forecast {
                 TabView(selection: $page) {
-                    NowPage(fc: fc, place: store.place, warnings: warnings.standing, unchecked: warnings.unchecked)
+                    NowPage(fc: fc, place: store.place, warnings: warnings.standing, unchecked: warnings.unchecked,
+                            again: store.again)
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
                                 NavigationLink(value: Self.settingsPath) {
@@ -98,7 +99,7 @@ struct WatchRoot: View {
                 }
                 .tabViewStyle(.verticalPage)
                 .navigationDestination(for: String.self) { to in
-                    if to == Self.warningsPath { WarningsPage(warnings: warnings) } else { SettingsView() }
+                    if to == Self.warningsPath { WarningsPage(warnings: warnings, again: store.again) } else { SettingsView() }
                 }
                 .onAppear { openPending(fc) }
                 .onChange(of: store.refreshed) { _, done in if done { openPending(fc) } }

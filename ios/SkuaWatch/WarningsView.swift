@@ -73,22 +73,27 @@ struct WarningLine: View {
 
 // UncheckedLine says the last check for warnings failed, in the age line's style.
 struct UncheckedLine: View {
+    // words are the line's text.
+    static let words = "Couldn't check for warnings"
+
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        Text("Couldn't check for warnings")
+        Text(Self.words)
             .font(.caption2)
             .foregroundStyle(Theme.muted)
             .lineLimit(typeSize.isAccessibilitySize ? 2 : 1)
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.7)
     }
 }
 
 // WarningsPage lists the standing warnings, most severe first: the name, when
-// it ends, where, and what to do.
+// it ends, where, and what to do. It ends with a button that checks again.
 struct WarningsPage: View {
     // warnings are the warnings for the place shown.
     @ObservedObject var warnings: WatchWarnings
+    // again is the check the button runs.
+    @ObservedObject var again: CheckAgain
 
     var body: some View {
         ScrollView {
@@ -100,6 +105,16 @@ struct WarningsPage: View {
                     WarningEntry(alert: a)
                 }
                 if warnings.unchecked { UncheckedLine() }
+                Button { Task { await again.tap() } } label: {
+                    HStack(spacing: 6) {
+                        Text("Check again")
+                        CheckMark(running: again.running)
+                    }
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity)
+                }
+                .accessibilityLabel("Check again")
+                .accessibilityValue(again.running ? "Checking" : "")
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }

@@ -34,6 +34,10 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     private static let log = Logger(subsystem: "com.dcadolph.Skua", category: "watch")
     // busy guards against overlapping refreshes.
     private var busy = false
+    // waiting resumes whoever waits for the refresh on its way.
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    // again is the check the person asks for by hand.
+    private(set) lazy var again = CheckAgain { [weak self] in await self?.checkAgain(force: $0, byHand: $1) }
 
     override init() {
         super.init()
@@ -57,6 +61,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         defer {
             busy = false
             refreshed = true
+            waiting.forEach { $0.resume() }
+            waiting = []
         }
         #if DEBUG
         if let fixture = Self.fixture() {
@@ -130,6 +136,19 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             failed = true
             schedule(after: forecast)
         }
+    }
+
+    // checkAgain refreshes after any refresh already on its way, which may be
+    // leaving the warnings alone, and returns once both answers are in.
+    private func checkAgain(force: Bool, byHand: Bool) async {
+        while busy { await idle() }
+        await refresh(force: force, byHand: byHand)
+        await WatchWarnings.shared.asking?.value
+    }
+
+    // idle returns once the refresh on its way has finished.
+    private func idle() async {
+        await withCheckedContinuation { waiting.append($0) }
     }
 
     // warning is the latest check for warnings and the alerts it calls for,
