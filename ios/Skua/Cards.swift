@@ -41,6 +41,8 @@ struct DailyCard: View {
         } label: {
             if textSize.isAccessibilitySize {
                 largeRow(d)
+                    .padding(.vertical, 7)
+                    .contentShape(Rectangle())
             } else {
                 row(d, weekLow: weekLow, span: span)
                     .padding(.vertical, 7)
@@ -53,7 +55,7 @@ struct DailyCard: View {
 
     // row is a day on one line. Above the default text size it leaves out a
     // range bar too narrow to read, and moves a condition that does not fit to
-    // a second line.
+    // a second line. Where the columns alone are too wide, it is a large row.
     @ViewBuilder
     private func row(_ d: DailyPoint, weekLow: Double, span: Double) -> some View {
         if TextLayout(textSize) == .across {
@@ -81,8 +83,11 @@ struct DailyCard: View {
                         Spacer(minLength: 0)
                         high(d)
                     }
+                    // The words wrap, so their length does not count toward the fit.
                     condition(d).fixedSize(horizontal: false, vertical: true)
+                        .frame(minWidth: 0, idealWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
+                largeRow(d)
             }
         } else {
             ViewThatFits(in: .horizontal) {
@@ -92,6 +97,7 @@ struct DailyCard: View {
                     high(d)
                 }
                 spreadRow(d)
+                largeRow(d)
             }
         }
     }
@@ -192,8 +198,9 @@ struct DailyCard: View {
         .frame(height: 20)
     }
 
-    // largeRow is a day at the accessibility text sizes: the day and its sky, then its
-    // low, high, and chance, with no range bar.
+    // largeRow is a day at the accessibility text sizes, and at smaller ones on a
+    // screen too narrow for the columns: the day and its sky, then its low, high,
+    // and chance, with no range bar.
     private func largeRow(_ d: DailyPoint) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 10) {
@@ -220,8 +227,6 @@ struct DailyCard: View {
         }
         .typeFont(.subheadline, weight: .semibold)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 7)
-        .contentShape(Rectangle())
     }
 
     // dayDetail is the expanded readout for one day.

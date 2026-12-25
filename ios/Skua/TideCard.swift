@@ -62,7 +62,7 @@ struct TideCard: View {
     private var todayRow: some View {
         if TextLayout(textSize) == .rows {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 6) { todayCells }
+                EqualRow(spacing: 6) { todayCells }
                 StatGrid(columns: 2, spacing: 10) { todayCells }
             }
         } else {
@@ -116,6 +116,41 @@ struct TideCard: View {
         if !tides.state.isEmpty { s += ", \(tides.state)" }
         s += " · \(distanceText(tides.distanceKm)) · \(tides.datum)"
         return s
+    }
+}
+
+// EqualRow sets views side by side in equal shares of the width. Its ideal width
+// gives every view the room of the widest, so ViewThatFits passes over a row
+// whose shares would cut one short.
+private struct EqualRow: Layout {
+    // spacing is the gap between views.
+    let spacing: CGFloat
+
+    // sizeThatFits is the width offered, or the ideal width when none is, and
+    // the height of the tallest view in its share.
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard !subviews.isEmpty else { return .zero }
+        let widest = subviews.map { $0.sizeThatFits(.unspecified).width }.max() ?? 0
+        let count = CGFloat(subviews.count)
+        let width = proposal.width ?? widest * count + spacing * (count - 1)
+        let offer = ProposedViewSize(width: share(of: width, count: subviews.count), height: nil)
+        let height = subviews.map { $0.sizeThatFits(offer).height }.max() ?? 0
+        return CGSize(width: width, height: height)
+    }
+
+    // placeSubviews centers each view on the row's height in its share.
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let each = share(of: bounds.width, count: subviews.count)
+        for (i, view) in subviews.enumerated() {
+            view.place(
+                at: CGPoint(x: bounds.minX + CGFloat(i) * (each + spacing), y: bounds.midY),
+                anchor: .leading, proposal: ProposedViewSize(width: each, height: bounds.height))
+        }
+    }
+
+    // share is the width each of count views gets.
+    private func share(of width: CGFloat, count: Int) -> CGFloat {
+        max(0, (width - spacing * CGFloat(count - 1)) / CGFloat(max(1, count)))
     }
 }
 

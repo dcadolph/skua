@@ -90,6 +90,75 @@ final class PageLargeTextTests: XCTestCase {
         }
     }
 
+    // testDayColumnsTooWideTakeTheLargeRow checks a day takes the two line large
+    // row where its columns and gaps pass the 260 points inside the card on a 320
+    // point screen, in both styles, so the row is taller there than on a wide one.
+    @MainActor
+    func testDayColumnsTooWideTakeTheLargeRow() {
+        let day = DailyPoint(
+            date: Date(), sunrise: Date(), sunset: Date(), condition: "Thunderstorms", highC: 30, lowC: 20,
+            apparentHighC: nil, apparentLowC: nil, uvIndexMax: 8, precipSumMM: nil, windMaxKph: nil,
+            windGustMaxKph: nil, daylightSec: nil, precipProb: 100)
+        // gaps is the least space between the columns: four of 4 points under
+        // bars, and five of 10 around the compact row's spacer.
+        let styles: [(String, CGFloat)] = [("bars", 16), ("compact", 50)]
+        for (style, gaps) in styles {
+            var tooWide: [DynamicTypeSize] = []
+            for size in sizes {
+                let need = DayColumn.allCases.map { $0.width(at: size) }.reduce(0, +) + gaps
+                guard need > 260 else { continue }
+                tooWide.append(size)
+                let card = UIHostingController(rootView: DailyCard(days: [day], style: style).dynamicTypeSize(size))
+                let narrow = card.sizeThatFits(in: CGSize(width: 288, height: 2000)).height
+                let wide = card.sizeThatFits(in: CGSize(width: 398, height: 2000)).height
+                XCTAssertGreaterThan(narrow, wide + 1, "\(style) at \(size)")
+            }
+            // The bars columns just fit, and the compact ones, with wider gaps, do not.
+            XCTAssertEqual(tooWide.contains(.xxxLarge), style == "compact", style)
+        }
+    }
+
+    // testTideTimesKeepTheirShare checks four tides break into two lines where
+    // the row holds all their times but an equal share cuts the widest one.
+    @MainActor
+    func testTideTimesKeepTheirShare() throws {
+        let keepZone = PlaceClock.zone
+        defer { PlaceClock.zone = keepZone }
+        // The place's clock reads 23:30, so every tide is today and past, and the
+        // card has no next tide whose words could wrap.
+        let now = Int(Date().timeIntervalSince1970)
+        let ahead = (23 * 3600 + 30 * 60 - now % 86_400 + 86_400) % 86_400
+        PlaceClock.zone = try XCTUnwrap(TimeZone(secondsFromGMT: ahead > 43_200 ? ahead - 86_400 : ahead))
+        let midnight = PlaceClock.calendar.startOfDay(for: Date())
+        let events = [(4, 12), (10, 45), (16, 41), (22, 58)].enumerated().map { i, at in
+            TideEvent(
+                time: midnight.addingTimeInterval(TimeInterval(at.0 * 3600 + at.1 * 60)),
+                type: i % 2 == 0 ? "low" : "high", heightFt: 4.2)
+        }
+        func height(_ count: Int, _ width: CGFloat, _ size: DynamicTypeSize) -> CGFloat {
+            let tides = Tides(
+                available: true, stationId: "1", stationName: "Pier", state: "", distanceKm: 2, datum: "MLLW",
+                units: "ft", events: Array(events.prefix(count)))
+            return UIHostingController(rootView: TideCard(tides: tides).dynamicTypeSize(size))
+                .sizeThatFits(in: CGSize(width: width, height: 2000)).height
+        }
+
+        let points = grownSize(12.5, relativeTo: .footnote, at: .xxxLarge)
+        let font = UIFont.systemFont(ofSize: points, weight: .semibold)
+        let times = events.map { ($0.time.placeTime as NSString).size(withAttributes: [.font: font]).width }
+        let widest = try XCTUnwrap(times.max())
+        // The card is 28 points wider than its row, which has three 6 point gaps.
+        let edges: CGFloat = 28 + 18
+        let words = times.reduce(0, +) + edges
+        let shares = widest * 4 + edges
+        XCTAssertGreaterThan(shares, words + 8)
+        let between = (words + shares) / 2
+        XCTAssertGreaterThan(height(4, between, .xxxLarge), height(2, between, .xxxLarge) + 1)
+        // With room for four of the widest, and at the default size, it is one line.
+        XCTAssertEqual(height(4, shares + 8, .xxxLarge), height(2, shares + 8, .xxxLarge), accuracy: 1)
+        XCTAssertEqual(height(4, 343, .large), height(2, 343, .large), accuracy: 1)
+    }
+
     // testPlaceTitle checks the name stays at 30 points up to the default size,
     // grows no more than 1.3 times, and never breaks a word that fits at 30.
     @MainActor
