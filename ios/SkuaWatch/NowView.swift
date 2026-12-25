@@ -120,6 +120,8 @@ struct NoWeatherPage: View {
         ViewThatFits(in: .vertical) {
             page(cloud: true)
             page(cloud: false)
+            // The largest text on the smallest watch needs more than the screen.
+            ScrollView { page(cloud: false) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
