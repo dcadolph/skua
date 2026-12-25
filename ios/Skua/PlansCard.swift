@@ -11,6 +11,7 @@ struct PlansCard: View {
     @State private var scouts: [UUID: PlanScout] = [:]
     @State private var expanded: Set<UUID> = []
     @State private var showAdd = false
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GlassSection(title: "Plans", icon: "checklist", tint: Theme.violet) {
@@ -32,11 +33,11 @@ struct PlansCard: View {
                 Haptics.tick()
             } label: {
                 Label("Add plan", systemImage: "plus")
-                    .typeFont(size: 13, weight: .semibold)
+                    .typeFont(size: 13, relativeTo: .footnote, weight: .semibold)
                     .foregroundStyle(Theme.violet)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
-                    .background(Theme.violet.opacity(0.16), in: Capsule())
+                    .background(Theme.violet.opacity(0.16), in: TextLayout(textSize).chip())
             }
             .buttonStyle(.plain)
         }
@@ -54,7 +55,9 @@ struct PlansCard: View {
 
     // planRow is one plan with its verdict pill.
     private func planRow(_ plan: Plan) -> some View {
-        Button {
+        // square is the ground behind the plan's symbol.
+        let square = grownSize(28, relativeTo: .footnote, at: textSize)
+        return Button {
             withAnimation(.snappy(duration: 0.22)) {
                 if expanded.contains(plan.id) {
                     expanded.remove(plan.id)
@@ -64,11 +67,11 @@ struct PlansCard: View {
             }
             Haptics.tick()
         } label: {
-            HStack(spacing: 10) {
+            SideRow(spacing: 10) {
                 Image(systemName: plan.kind.icon)
-                    .typeFont(size: 13, weight: .semibold)
+                    .typeFont(size: 13, relativeTo: .footnote, weight: .semibold)
                     .foregroundStyle(plan.kind.tint)
-                    .frame(width: 28, height: 28)
+                    .frame(width: square, height: square)
                     .background(plan.kind.tint.opacity(0.22), in: RoundedRectangle(cornerRadius: 8))
                 VStack(alignment: .leading, spacing: 1) {
                     Text(plan.title)
@@ -78,10 +81,12 @@ struct PlansCard: View {
                         .typeFont(.caption)
                         .foregroundStyle(Theme.muted)
                 }
-                Spacer()
+                .multilineTextAlignment(.leading)
+                if !textSize.isAccessibilitySize { Spacer() }
                 if let scout = scouts[plan.id] {
                     Text(scout.verdict.grade)
-                        .typeFont(size: 11, weight: .bold)
+                        .typeFont(size: 11, relativeTo: .caption, weight: .bold)
+                        .fixedSize()
                         .foregroundStyle(Color.black)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 4)
@@ -90,6 +95,7 @@ struct PlansCard: View {
                     ProgressView().tint(Theme.muted).scaleEffect(0.7)
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.vertical, 8)
             .contentShape(Rectangle())
         }
@@ -138,13 +144,13 @@ struct PlansCard: View {
             scouts[plan.id] = nil
             Haptics.tick()
         } label: {
-            HStack(spacing: 9) {
+            SideRow(spacing: 9) {
                 Image(systemName: "clock.arrow.circlepath")
-                    .typeFont(size: 14, weight: .semibold)
+                    .typeFont(size: 14, relativeTo: .footnote, weight: .semibold)
                     .foregroundStyle(Theme.accent)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(suggestion.deltaHours > 0 ? "Push it later?" : "Go earlier?")
-                        .typeFont(size: 10, weight: .bold)
+                        .typeFont(size: 10, relativeTo: .caption, weight: .bold)
                         .kerning(0.4)
                         .foregroundStyle(Theme.muted)
                     Text(suggestion.line)
@@ -153,14 +159,16 @@ struct PlansCard: View {
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 6)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 6) }
                 Text(suggestion.grade)
-                    .typeFont(size: 10, weight: .bold)
+                    .typeFont(size: 10, relativeTo: .caption, weight: .bold)
+                    .fixedSize()
                     .foregroundStyle(Color.black)
                     .padding(.horizontal, 7)
                     .padding(.vertical, 3)
                     .background(suggestion.color, in: Capsule())
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(9)
             .background(Theme.accent.opacity(0.12), in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.accent.opacity(0.28), lineWidth: 1))
@@ -214,7 +222,7 @@ struct PlanAddSheet: View {
                                     Haptics.tick()
                                 } label: {
                                     Text(preset.label)
-                                        .typeFont(size: 12, weight: .semibold)
+                                        .typeFont(size: 12, relativeTo: .footnote, weight: .semibold)
                                         .padding(.horizontal, 11)
                                         .padding(.vertical, 6)
                                         .background(Theme.violet.opacity(0.18), in: Capsule())

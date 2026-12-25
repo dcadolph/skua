@@ -25,11 +25,13 @@ struct TideCard: View {
 
     // hero is the headline readout for the next extreme.
     private func hero(_ next: TideEvent) -> some View {
-        SideRow(spacing: 12) {
+        // circle is the ground behind the arrow.
+        let circle = grownSize(40, relativeTo: .callout, at: textSize)
+        return SideRow(spacing: 12) {
             Image(systemName: next.isHigh ? "arrow.up.forward" : "arrow.down.forward")
-                .typeFont(size: 16, weight: .bold)
+                .typeFont(size: 16, relativeTo: .callout, weight: .bold)
                 .foregroundStyle(next.isHigh ? Theme.cyan : Theme.blue)
-                .frame(width: 40, height: 40)
+                .frame(width: circle, height: circle)
                 .background((next.isHigh ? Theme.cyan : Theme.blue).opacity(0.18), in: Circle())
             VStack(alignment: .leading, spacing: 1) {
                 Text(next.isHigh ? "High tide" : "Low tide")
@@ -38,12 +40,15 @@ struct TideCard: View {
                 Text("\(next.time.placeTime) · \(heightText(next.heightFt))")
                     .typeFont(.subheadline)
                     .foregroundStyle(Theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer()
+            if !textSize.isAccessibilitySize { Spacer() }
             VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                 Text(countdownText(to: next.time))
-                    .typeFont(size: 25, weight: .semibold, design: .serif)
+                    .typeFont(size: 25, relativeTo: .title3, weight: .semibold, design: .serif)
                     .foregroundStyle(Theme.cyan)
+                    // The countdown stays whole, and the tide's time wraps instead.
+                    .fixedSize(horizontal: TextLayout(textSize) == .rows, vertical: false)
                 Text(next.isHigh ? "until high" : "until low")
                     .typeFont(.caption2)
                     .foregroundStyle(Theme.muted)
@@ -51,25 +56,37 @@ struct TideCard: View {
         }
     }
 
-    // todayRow lays out each of today's extremes as a compact cell.
+    // todayRow sets today's extremes in one line, or in two columns where
+    // grown words do not fit one, and stacks them at the accessibility sizes.
+    @ViewBuilder
     private var todayRow: some View {
-        SideRow(spacing: 6) {
-            ForEach(todayEvents) { e in
-                VStack(alignment: textSize.isAccessibilitySize ? .leading : .center, spacing: 3) {
-                    Image(systemName: e.isHigh ? "arrow.up" : "arrow.down")
-                        .typeFont(size: 10, weight: .bold)
-                        .foregroundStyle(e.isHigh ? Theme.cyan : Theme.slate)
-                    Text(e.time.placeTime)
-                        .typeFont(size: 12.5, weight: .semibold)
-                        .foregroundStyle(Theme.text)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                    Text(heightText(e.heightFt))
-                        .typeFont(.caption2)
-                        .foregroundStyle(Theme.muted)
-                }
-                .frame(maxWidth: .infinity, alignment: textSize.isAccessibilitySize ? .leading : .center)
+        if TextLayout(textSize) == .rows {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { todayCells }
+                StatGrid(columns: 2, spacing: 10) { todayCells }
             }
+        } else {
+            SideRow(spacing: 6) { todayCells }
+        }
+    }
+
+    // todayCells is each of today's extremes as a compact cell.
+    private var todayCells: some View {
+        ForEach(todayEvents) { e in
+            VStack(alignment: textSize.isAccessibilitySize ? .leading : .center, spacing: 3) {
+                Image(systemName: e.isHigh ? "arrow.up" : "arrow.down")
+                    .typeFont(size: 10, relativeTo: .caption, weight: .bold)
+                    .foregroundStyle(e.isHigh ? Theme.cyan : Theme.slate)
+                Text(e.time.placeTime)
+                    .typeFont(size: 12.5, relativeTo: .footnote, weight: .semibold)
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(TextLayout(textSize) == .across ? 0.7 : 1)
+                Text(heightText(e.heightFt))
+                    .typeFont(.caption2)
+                    .foregroundStyle(Theme.muted)
+            }
+            .frame(maxWidth: .infinity, alignment: textSize.isAccessibilitySize ? .leading : .center)
         }
     }
 

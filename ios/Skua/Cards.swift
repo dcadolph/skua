@@ -401,7 +401,7 @@ struct AirCard: View {
         GlassSection(title: "Air quality", icon: "aqi.medium", tint: Theme.green) {
             SideRow(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(air.usAqi)")
-                    .typeFont(size: 40, weight: .semibold, design: .serif)
+                    .typeFont(size: 40, relativeTo: .title3, weight: .semibold, design: .serif)
                     .foregroundStyle(airColor(air.usAqi))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(air.category).typeFont(.headline).foregroundStyle(Theme.text)
@@ -421,22 +421,31 @@ struct AirCard: View {
 // UVCard is the ultraviolet readout: the index, its category, and sun advice.
 struct UVCard: View {
     let uv: Double
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        GlassSection(title: "UV index", icon: "sun.max.trianglebadge.exclamationmark.fill", tint: Theme.amber) {
+        let across = TextLayout(textSize) == .across
+        return GlassSection(title: "UV index", icon: "sun.max.trianglebadge.exclamationmark.fill", tint: Theme.amber) {
             SideRow(alignment: .firstTextBaseline, spacing: 12) {
                 Text("\(Int(uv.rounded()))")
-                    .typeFont(size: 40, weight: .semibold, design: .serif)
+                    .typeFont(size: 40, relativeTo: .title3, weight: .semibold, design: .serif)
                     .foregroundStyle(MetricReader.uvColor(uv))
                 VStack(alignment: .leading, spacing: 0) {
                     Text(uvCategory(uv)).typeFont(.headline).foregroundStyle(Theme.text)
                     Text("Peak today").typeFont(.caption).foregroundStyle(Theme.muted)
                 }
-                Spacer(minLength: 8)
+                if across {
+                    Spacer(minLength: 8)
+                    Text(uvAdvice(uv))
+                        .typeFont(.caption).foregroundStyle(Theme.muted)
+                        .multilineTextAlignment(.trailing)
+                        .frame(maxWidth: 150, alignment: .trailing)
+                }
+            }
+            if !across {
                 Text(uvAdvice(uv))
                     .typeFont(.caption).foregroundStyle(Theme.muted)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 150, alignment: .trailing)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -468,24 +477,34 @@ struct UVCard: View {
 // word, and whether the aurora is likely visible from here.
 struct AuroraCard: View {
     let aurora: Aurora
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        GlassSection(title: "Aurora", icon: "sparkles", tint: Theme.purple) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+        let across = TextLayout(textSize) == .across
+        return GlassSection(title: "Aurora", icon: "sparkles", tint: Theme.purple) {
+            SideRow(alignment: .firstTextBaseline, spacing: 12) {
                 Text(String(format: "%.0f", aurora.kp))
-                    .typeFont(size: 40, weight: .semibold, design: .serif)
+                    .typeFont(size: 40, relativeTo: .title3, weight: .semibold, design: .serif)
                     .foregroundStyle(Theme.purple)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(aurora.level).typeFont(.headline).foregroundStyle(Theme.text)
                     Text("Kp index").typeFont(.caption).foregroundStyle(Theme.muted)
                 }
-                Spacer(minLength: 8)
-                Label(aurora.visible ? "Visible tonight" : "Not visible here",
-                      systemImage: aurora.visible ? "eye.fill" : "eye.slash")
-                    .typeFont(.caption, weight: .semibold)
-                    .foregroundStyle(aurora.visible ? Theme.green : Theme.muted)
+                if across {
+                    Spacer(minLength: 8)
+                    sight
+                }
             }
+            if !across { sight }
         }
+    }
+
+    // sight says whether the lights can be seen from here.
+    private var sight: some View {
+        Label(aurora.visible ? "Visible tonight" : "Not visible here",
+              systemImage: aurora.visible ? "eye.fill" : "eye.slash")
+            .typeFont(.caption, weight: .semibold)
+            .foregroundStyle(aurora.visible ? Theme.green : Theme.muted)
     }
 }
 
@@ -493,30 +512,34 @@ struct AuroraCard: View {
 // the wind is blowing.
 struct WindCard: View {
     let current: Current
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
-        GlassSection(title: "Wind", icon: "wind", tint: Theme.teal) {
-            HStack(spacing: 20) {
+        // dial is the compass's width, which grows with its letter and arrow.
+        let dial = grownSize(68, relativeTo: .title3, at: textSize)
+        return GlassSection(title: "Wind", icon: "wind", tint: Theme.teal) {
+            SideRow(spacing: 20) {
                 ZStack {
                     Circle().stroke(Theme.muted.opacity(0.3), lineWidth: 2)
-                    Text("N").typeFont(size: 9, weight: .bold).foregroundStyle(Theme.muted).offset(y: -28)
+                    Text("N").typeFont(size: 9, relativeTo: .caption, weight: .bold).foregroundStyle(Theme.muted)
+                        .offset(y: -28 * dial / 68)
                     Image(systemName: "arrow.up")
-                        .typeFont(size: 22, weight: .bold)
+                        .typeFont(size: 22, relativeTo: .title3, weight: .bold)
                         .foregroundStyle(Theme.teal)
                         .rotationEffect(.degrees(Double(current.windDirDeg) + 180))
                 }
-                .frame(width: 68, height: 68)
+                .frame(width: dial, height: dial)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(alignment: .firstTextBaseline, spacing: 4) {
                         Text("\(mph(current.windKph))")
-                            .typeFont(size: 30, weight: .semibold, design: .serif)
+                            .typeFont(size: 30, relativeTo: .title3, weight: .semibold, design: .serif)
                             .foregroundStyle(Theme.text)
                         unitText(unitSpeed()).typeFont(.caption).foregroundStyle(Theme.muted)
                     }
                     Text("From the \(cardinal(current.windDirDeg))").typeFont(.subheadline).foregroundStyle(Theme.muted)
                     unitText("Gusts \(mph(current.windGustKph)) \(unitSpeed())").typeFont(.caption).foregroundStyle(Theme.muted)
                 }
-                Spacer(minLength: 0)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
         }
     }
@@ -532,15 +555,17 @@ struct WindCard: View {
 // feels, rather than repeating the raw gauges.
 struct ComfortCard: View {
     let current: Current
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GlassSection(title: "Comfort", icon: "humidity.fill", tint: Theme.cyan) {
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
+            SideRow(alignment: .firstTextBaseline, spacing: 12) {
+                // The largest style grows the least, which keeps "Comfortable" on one line.
                 Text(verdict(current.dewPointC))
-                    .typeFont(size: 26, weight: .semibold, design: .serif)
+                    .typeFont(size: 26, relativeTo: .largeTitle, weight: .semibold, design: .serif)
                     .foregroundStyle(Theme.text)
-                Spacer(minLength: 8)
-                VStack(alignment: .trailing, spacing: 0) {
+                if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
+                VStack(alignment: textSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
                     Text("\(current.humidity)%").typeFont(.headline).foregroundStyle(Theme.text)
                     Text("Humidity").typeFont(.caption).foregroundStyle(Theme.muted)
                 }

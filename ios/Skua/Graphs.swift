@@ -141,7 +141,7 @@ struct GraphCard: View {
                 Haptics.tick()
             } label: {
                 Text(s.label)
-                    .typeFont(size: 12, weight: .semibold)
+                    .typeFont(size: 12, relativeTo: .footnote, weight: .semibold)
                     .padding(.horizontal, 11)
                     .padding(.vertical, 6)
                     .background(
@@ -187,14 +187,14 @@ struct GraphCard: View {
                 } label: {
                     HStack(spacing: 3) {
                         Text("Next \(window)h")
-                        Image(systemName: "chevron.down").typeFont(size: 9, weight: .semibold)
+                        Image(systemName: "chevron.down").typeFont(size: 9, relativeTo: .caption, weight: .semibold)
                     }
                     .typeFont(.footnote)
                     .foregroundStyle(Theme.muted)
                 }
             }
         }
-        .frame(height: textSize.isAccessibilitySize ? nil : 22)
+        .frame(height: TextLayout(textSize) == .across ? 22 : nil)
     }
 
     // chart draws the selected series with values on the curve and a scrub rule.
@@ -360,6 +360,8 @@ struct NowcastCard: View {
                 }
                 .cardHeight(80, fills: fills)
                 .clipped()
+                // The time labels stop growing where they would run together.
+                .dynamicTypeSize(...DynamicTypeSize.xLarge)
             }
         }
     }

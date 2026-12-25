@@ -15,6 +15,10 @@ struct WildlifeCard: View {
     // large reports an accessibility text size, where names and counts stack and wrap.
     private var large: Bool { textSize.isAccessibilitySize }
 
+    // wraps reports a text size above the default, where names and the fact take
+    // the lines they need instead of being shrunk or cut.
+    private var wraps: Bool { TextLayout(textSize) != .across }
+
     // birdRows is how many birds the list shows.
     private static let birdRows = 5
     // otherRows is how many species each other group shows.
@@ -110,8 +114,8 @@ struct WildlifeCard: View {
                     Text(s.name)
                         .typeFont(.title3, weight: .semibold, italic: s.common.isEmpty)
                         .foregroundStyle(Theme.text)
-                        .lineLimit(large ? nil : 1)
-                        .minimumScaleFactor(0.8)
+                        .lineLimit(wraps ? nil : 1)
+                        .minimumScaleFactor(wraps ? 1 : 0.8)
                     if !large { Spacer(minLength: 8) }
                     if s.group == "birds" {
                         Text(reports(s.count) + " this week")
@@ -123,14 +127,14 @@ struct WildlifeCard: View {
                 Text(s.common.isEmpty ? " " : s.scientific)
                     .typeFont(.caption, italic: true)
                     .foregroundStyle(Theme.muted)
-                    .lineLimit(large ? nil : 1)
+                    .lineLimit(wraps ? nil : 1)
             }
             held(lines: Self.factLines, font: { $0.typeFont(.callout, design: .serif) }) {
                 Text(today.fact.isEmpty
                     ? "I have no notes of my own on this one yet. Its iNaturalist page has more." : today.fact)
                     .typeFont(.callout, design: .serif)
                     .foregroundStyle(Theme.text)
-                    .lineLimit(large ? nil : Self.factLines)
+                    .lineLimit(wraps ? nil : Self.factLines)
             }
             SideRow(alignment: .firstTextBaseline) {
                 if !today.fact.isEmpty {
@@ -200,7 +204,7 @@ struct WildlifeCard: View {
     private var fieldNotes: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("BONXIE'S FIELD NOTES")
-                .typeFont(size: 10, weight: .bold)
+                .typeFont(size: 10, relativeTo: .caption, weight: .bold)
                 .kerning(1.4)
                 .foregroundStyle(Theme.muted)
             ForEach(notes, id: \.self) { n in
@@ -228,7 +232,7 @@ struct WildlifeCard: View {
             SideRow(alignment: .firstTextBaseline, spacing: 6) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Image(systemName: symbol(g.key))
-                        .typeFont(size: 11, weight: .semibold)
+                        .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                         .foregroundStyle(Theme.green)
                     Text(g.label)
                         .typeFont(.caption, weight: .semibold)
@@ -267,14 +271,14 @@ struct WildlifeCard: View {
         let name = Text(s.name)
             .typeFont(.subheadline, italic: s.common.isEmpty)
             .foregroundStyle(Theme.text)
-            .lineLimit(large ? nil : 1)
+            .lineLimit(wraps ? nil : 1)
             .multilineTextAlignment(.leading)
         if let url = s.articleURL {
             Link(destination: url) {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     name
                     Image(systemName: "arrow.up.right")
-                        .typeFont(size: 9, weight: .semibold)
+                        .typeFont(size: 9, relativeTo: .caption, weight: .semibold)
                         .foregroundStyle(Theme.muted)
                         .accessibilityHidden(true)
                 }

@@ -29,10 +29,44 @@ final class PagePicturesTests: XCTestCase {
             minutely: nil, hourly: [], daily: days)
     }
 
+    // tides is a day with four extremes today, at heights as wide as any.
+    private var tides: Tides {
+        let first = Calendar.current.startOfDay(for: Date()).addingTimeInterval(600)
+        var events: [TideEvent] = []
+        for i in 0..<8 {
+            let high = i % 2 == 0
+            let time = first.addingTimeInterval(Double(i) * 22320)
+            events.append(TideEvent(time: time, type: high ? "high" : "low", heightFt: high ? 12.4 : -1.2))
+        }
+        return Tides(
+            available: true, stationId: "1", stationName: "Miami Miamarina, Biscayne Bay", state: "FL", distanceKm: 2.1,
+            datum: "MLLW", units: "ft", events: events)
+    }
+
+    // rain is the next two hours in 15-minute points, wet in the middle.
+    private var rain: [MinutelyPoint] {
+        let start = Calendar.current.startOfDay(for: Date()).addingTimeInterval(9 * 3600)
+        return [0, 0.6, 1.8, 2.4, 1.2, 0.4, 0, 0].enumerated().map { i, mm in
+            MinutelyPoint(time: start.addingTimeInterval(Double(i) * 900), precipMM: mm)
+        }
+    }
+
     // cards is each card to draw besides the 7-day one, by name.
     private var cards: [(String, AnyView)] {
         let now = Date()
-        return [
+        let sky = week.current
+        let shore = tides
+        let small: [(String, AnyView)] = [
+            ("uv", AnyView(UVCard(uv: 9))),
+            ("aurora", AnyView(AuroraCard(aurora: Aurora(time: now, kp: 7, level: "Strong storm", visible: false)))),
+            ("wind", AnyView(WindCard(current: sky))),
+            ("comfort", AnyView(ComfortCard(current: sky))),
+            ("tides", AnyView(TideCard(tides: shore))),
+            ("gauges", AnyView(GaugesCard(current: sky, hours: [], today: week.daily.first))),
+            ("nowcast", AnyView(NowcastCard(minutely: rain))),
+            ("credit", AnyView(WeatherCredit(source: WeatherKitProvider.source))),
+        ]
+        return small + [
             ("air", AnyView(AirCard(air: AirQuality(
                 time: now, category: "Unhealthy for sensitive groups", usAqi: 142, pm25: 52.4, pm10: 118, ozone: 104,
                 no2: 38, uvIndex: 8)))),

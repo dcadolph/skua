@@ -8,26 +8,14 @@ struct GaugesCard: View {
     let hours: [HourlyPoint]
     let today: DailyPoint?
     @Environment(\.cardFills) private var fills
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         GlassSection(title: "Conditions", icon: "gauge.medium", tint: Theme.green) {
-            HStack(spacing: 0) {
-                ring(
-                    value: min(current.uvIndex, 11), range: 0...11,
-                    label: "UV", reading: String(format: "%.0f", current.uvIndex),
-                    tint: MetricReader.uvColor(current.uvIndex))
-                ring(
-                    value: Double(current.humidity), range: 0...100,
-                    label: "Humidity", reading: "\(current.humidity)%",
-                    tint: Theme.blue)
-                ring(
-                    value: Double(current.cloudCover), range: 0...100,
-                    label: "Cloud", reading: "\(current.cloudCover)%",
-                    tint: Theme.slate)
-                ring(
-                    value: current.windGustKph, range: 0...max(60, current.windGustKph),
-                    label: "Gusts", reading: "\(mph(current.windGustKph))",
-                    tint: Theme.green)
+            if TextLayout(textSize) == .across {
+                HStack(spacing: 0) { rings }
+            } else {
+                StatGrid(columns: 4, spacing: 14) { rings }
             }
             Divider().overlay(Theme.hair)
             StatGrid(columns: 2, spacing: 14) {
@@ -39,12 +27,36 @@ struct GaugesCard: View {
         }
     }
 
-    // ring is one circular gauge with its caption. In a card that fills its
-    // cell the ring is drawn to scale, so it grows with the card.
+    // rings is the four gauges, in reading order.
+    @ViewBuilder
+    private var rings: some View {
+        ring(
+            value: min(current.uvIndex, 11), range: 0...11,
+            label: "UV", reading: String(format: "%.0f", current.uvIndex),
+            tint: MetricReader.uvColor(current.uvIndex))
+        ring(
+            value: Double(current.humidity), range: 0...100,
+            label: "Humidity", reading: "\(current.humidity)%",
+            tint: Theme.blue)
+        ring(
+            value: Double(current.cloudCover), range: 0...100,
+            label: "Cloud", reading: "\(current.cloudCover)%",
+            tint: Theme.slate)
+        ring(
+            value: current.windGustKph, range: 0...max(60, current.windGustKph),
+            label: "Gusts", reading: "\(mph(current.windGustKph))",
+            tint: Theme.green)
+    }
+
+    // ring is one circular gauge with its caption, beside it at the accessibility
+    // text sizes. In a card that fills its cell the ring is drawn to scale, so
+    // it grows with the card.
     private func ring(value: Double, range: ClosedRange<Double>, label: String, reading: String, tint: Color)
         -> some View {
         let clamped = min(max(value, range.lowerBound), range.upperBound)
-        return VStack(spacing: 6) {
+        let stacked = TextLayout(textSize) == .stacked
+        let layout = stacked ? AnyLayout(HStackLayout(spacing: 14)) : AnyLayout(VStackLayout(spacing: 6))
+        return layout {
             if fills {
                 let span = range.upperBound - range.lowerBound
                 ScalingRing(
@@ -62,11 +74,11 @@ struct GaugesCard: View {
                 .tint(tint)
             }
             Text(label.uppercased())
-                .typeFont(size: 9, weight: .medium)
+                .typeFont(size: 9, relativeTo: .caption, weight: .medium)
                 .kerning(0.5)
                 .foregroundStyle(Theme.muted)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: stacked ? .leading : .center)
     }
 
     // pressure renders the pressure with a three hour trend arrow.

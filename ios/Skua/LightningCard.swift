@@ -5,15 +5,18 @@ import SwiftUI
 // when there is real risk, so a quiet sky stays out of the way.
 struct LightningCard: View {
     let lightning: Lightning
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
+        // circle is the ground behind the bolt.
+        let circle = grownSize(46, relativeTo: .title3, at: textSize)
         let color = lightningColor(lightning.level)
         return GlassSection(title: "Lightning", icon: "bolt.fill", tint: color) {
-            HStack(spacing: 12) {
+            SideRow(spacing: 12) {
                 Image(systemName: lightning.imminent ? "bolt.trianglebadge.exclamationmark.fill" : "bolt.fill")
-                    .typeFont(size: 21, weight: .bold)
+                    .typeFont(size: 21, relativeTo: .title3, weight: .bold)
                     .foregroundStyle(color)
-                    .frame(width: 46, height: 46)
+                    .frame(width: circle, height: circle)
                     .background(color.opacity(0.18), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("\(lightning.risk.capitalized) storm risk")
@@ -24,7 +27,7 @@ struct LightningCard: View {
                         .foregroundStyle(Theme.muted)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer(minLength: 0)
+                if !textSize.isAccessibilitySize { Spacer(minLength: 0) }
             }
             meter(color: color)
             StatLine(columns: 3, spacing: 16) {
