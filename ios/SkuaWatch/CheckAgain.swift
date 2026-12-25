@@ -50,6 +50,10 @@ struct CheckMark: View {
 // CheckLine is the foot of the Now page: that the last check for warnings
 // failed, and how old the data is, as one button that checks again.
 struct CheckLine: View {
+    // above and below are how far the button reaches past its words, so one line
+    // is at least 44 points tall. The page takes no taps lower than below.
+    static let above: CGFloat = 24
+    static let below: CGFloat = 8
     // fc is the forecast whose age is shown.
     let fc: Forecast
     // unchecked reports that the last check for warnings failed.
@@ -72,9 +76,13 @@ struct CheckLine: View {
                                 .foregroundStyle(Theme.muted)
                         }
                     }
-                    .contentShape(TapArea())
+                    .padding(.top, Self.above)
+                    .padding(.bottom, Self.below)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .padding(.top, -Self.above)
+                .padding(.bottom, -Self.below)
                 .accessibilityLabel(Self.spoken(fc, unchecked: unchecked, aged: aged, now: ctx.date))
                 .accessibilityValue(again.running ? "Checking" : "")
             }
@@ -87,20 +95,5 @@ struct CheckLine: View {
         if unchecked { words.append(UncheckedLine.words) }
         if aged { words.append(AgeLine.words(fc, now: now)) }
         return (words + ["Check again"]).map { $0 + "." }.joined(separator: " ")
-    }
-}
-
-// TapArea makes a short line at the foot of a page easy to hit without moving
-// anything: at least 44 points tall, reaching first into the empty space below.
-struct TapArea: Shape {
-    // least is the least height.
-    static let least: CGFloat = 44
-    // below is how far the area may reach under the line.
-    static let below: CGFloat = 18
-
-    func path(in rect: CGRect) -> Path {
-        let short = max(0, Self.least - rect.height)
-        let down = min(short, Self.below)
-        return Path(CGRect(x: rect.minX, y: rect.minY - (short - down), width: rect.width, height: rect.height + short))
     }
 }

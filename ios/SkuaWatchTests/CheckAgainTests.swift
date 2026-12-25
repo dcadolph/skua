@@ -69,15 +69,4 @@ final class CheckAgainTests: XCTestCase {
         XCTAssertEqual(spoken(unchecked: true, aged: true), "Couldn't check for warnings. As of \(at). Check again.")
         XCTAssertEqual(spoken(unchecked: true, aged: false), "Couldn't check for warnings. Check again.")
     }
-
-    // testTapArea checks a short line gets 44 points, mostly below it, and a
-    // tall one keeps its own height.
-    func testTapArea() {
-        func area(_ height: CGFloat) -> CGRect {
-            TapArea().path(in: CGRect(x: 0, y: 0, width: 100, height: height)).boundingRect
-        }
-        XCTAssertEqual(area(14), CGRect(x: 0, y: -12, width: 100, height: 44))
-        XCTAssertEqual(area(30), CGRect(x: 0, y: 0, width: 100, height: 44))
-        XCTAssertEqual(area(60), CGRect(x: 0, y: 0, width: 100, height: 60))
-    }
 }

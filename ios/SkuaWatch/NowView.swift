@@ -82,7 +82,8 @@ struct NowPage: View {
                         .accessibilityLabel("Bonxie dressed for the weather")
                 }
             }
-            WarningLine(warnings: warnings)
+            // The foot's tap area can reach up this far, and the warning wins.
+            WarningLine(warnings: warnings).zIndex(1)
             if keeps(.rain), let rain = rainLine {
                 Label(rain, systemImage: "umbrella.fill")
                     .font(.footnote)
