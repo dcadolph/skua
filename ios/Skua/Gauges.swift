@@ -150,7 +150,7 @@ struct MoonCard: View {
 
     var body: some View {
         GlassSection(title: "Moon", icon: "moon.stars.fill", tint: Theme.purple) {
-            HStack(alignment: .center, spacing: 18) {
+            SideRow(spacing: 18) {
                 VStack(spacing: 8) {
                     disc
                     Text(moon.name)

@@ -80,6 +80,12 @@ final class PagePicturesTests: XCTestCase {
                 NowcastCard(minutely: rain([0, 0.02, 0.1, 0.15]))
             })),
             ("graph", AnyView(GraphCard(hours: showers, seriesID: "rain", onSeriesChange: { _ in }))),
+            ("moon", AnyView(MoonCard(moon: MoonInfo(
+                phase: 0.62, illumination: 0.86, name: "Waning gibbous", index: 5)))),
+            ("title", AnyView(VStack(alignment: .leading) {
+                PlaceTitle(name: "San Luis Obispo", here: true, room: 295)
+                PlaceTitle(name: "Fredericksburg", here: false, room: 295)
+            })),
             ("credit", AnyView(WeatherCredit(source: WeatherKitProvider.source))),
         ]
         return small + [

@@ -748,43 +748,52 @@ struct RadarPane: View {
                 .buttonStyle(.plain)
                 .help("Recenter on the place")
             }
-            HStack(spacing: 12) {
-                Button {
-                    playing.toggle()
-                    Haptics.tick()
-                } label: {
-                    Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .typeFont(size: 17, weight: .semibold)
-                        .foregroundStyle(Theme.text)
-                }
-                .buttonStyle(.plain)
-                .keyboardShortcut(.space, modifiers: [])
-                if let shown {
-                    Text(shown.time.placeTime)
-                        .typeFont(.footnote, design: .monospaced)
-                        .foregroundStyle(Theme.text)
-                    if shown.future {
-                        Text("FORECAST")
-                            .typeFont(size: 9, weight: .bold).kerning(0.5)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Theme.accent, in: Capsule()).foregroundStyle(.black)
-                    } else {
-                        Text("PAST")
-                            .typeFont(size: 9, weight: .bold).kerning(0.5)
-                            .padding(.horizontal, 6).padding(.vertical, 2)
-                            .background(Theme.muted.opacity(0.3), in: Capsule()).foregroundStyle(Theme.text)
-                    }
-                }
-                Spacer()
-            }
+            RadarPlayRow(shown: shown, playing: $playing)
             RadarTimeline(frames: frames, index: $frame, playing: $playing)
         }
+        // The controls float over the map, so their words stop at the biggest
+        // size a 320 point screen holds.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
         .frame(maxWidth: 640)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
         .padding(.horizontal, 16)
         .padding(.bottom, 16 + bottomInset)
+    }
+}
+
+// RadarPlayRow is the radar's play button beside the shown frame's time and
+// whether that is past or forecast.
+struct RadarPlayRow: View {
+    // shown is the frame on the map, nil when there is none.
+    let shown: RadarFrame?
+    @Binding var playing: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Button {
+                playing.toggle()
+                Haptics.tick()
+            } label: {
+                Image(systemName: playing ? "pause.fill" : "play.fill")
+                    .typeFont(size: 17, weight: .semibold)
+                    .foregroundStyle(Theme.text)
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(.space, modifiers: [])
+            if let shown {
+                Text(shown.time.placeTime)
+                    .typeFont(.footnote, design: .monospaced)
+                    .foregroundStyle(Theme.text)
+                Text(shown.future ? "FORECAST" : "PAST")
+                    .typeFont(size: 9, relativeTo: .caption, weight: .bold).kerning(0.5)
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(shown.future ? Theme.accent : Theme.muted.opacity(0.3), in: Capsule())
+                    .foregroundStyle(shown.future ? Color.black : Theme.text)
+            }
+            Spacer()
+        }
     }
 }
 

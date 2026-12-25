@@ -246,6 +246,7 @@ struct RadarTimeline: View {
     let frames: [RadarFrame]
     @Binding var index: Int
     @Binding var playing: Bool
+    @Environment(\.dynamicTypeSize) private var textSize
 
     var body: some View {
         VStack(spacing: 5) {
@@ -287,7 +288,7 @@ struct RadarTimeline: View {
                 Spacer()
                 Text(timeText(frames.last))
             }
-            .font(.system(size: 10, design: .monospaced))
+            .font(.system(size: grownSize(10, relativeTo: .caption, at: textSize), design: .monospaced))
             .foregroundStyle(Theme.muted)
         }
     }

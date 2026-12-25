@@ -145,10 +145,12 @@ struct DailyCard: View {
             .dayColumn(.chance, alignment: .trailing)
     }
 
-    // low is the day's low.
+    // low is the day's low. It keeps to one line, and a figure a point too wide
+    // for its column runs into the gap before it.
     private func low(_ d: DailyPoint) -> some View {
         Text("\(f(d.lowC))°")
             .typeFont(.subheadline, weight: .semibold)
+            .fixedSize()
             .foregroundStyle(tempColor(d.lowC))
             .dayColumn(.low, alignment: .trailing)
     }

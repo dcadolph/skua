@@ -443,25 +443,16 @@ struct ContentView: View {
     // header names the place under a small wordmark, with the layout editor a
     // tap away.
     private var header: some View {
-        HStack(alignment: .center) {
+        // well is the menu's circle, which keeps its margin around the symbol.
+        let well = 24 + grownSize(16, relativeTo: .callout, at: min(textSize, .xxxLarge))
+        return HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 0) {
                 Text("SKUA")
-                    .font(.system(size: 11, weight: .semibold))
+                    .typeFont(size: 11, relativeTo: .caption, weight: .semibold)
                     .kerning(2)
                     .foregroundStyle(Theme.muted)
-                HStack(spacing: 8) {
-                    if store.isDeviceFix {
-                        Image(systemName: "location.fill")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundStyle(Theme.muted)
-                    }
-                    if !store.placeName.isEmpty {
-                        Text(store.placeName)
-                            .font(.system(size: 30, weight: .semibold, design: .serif))
-                            .foregroundStyle(Theme.text)
-                            .lineLimit(2)
-                    }
-                }
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                PlaceTitle(name: store.placeName, here: store.isDeviceFix, room: heroWidth - well - 8)
             }
             Spacer()
             Menu {
@@ -493,10 +484,11 @@ struct ContentView: View {
                 }
             } label: {
                 Image(systemName: "ellipsis")
-                    .font(.system(size: 16, weight: .semibold))
+                    .typeFont(size: 16, relativeTo: .callout, weight: .semibold)
                     .foregroundStyle(Theme.text)
-                    .frame(width: 40, height: 40)
+                    .frame(width: well, height: well)
                     .background(.ultraThinMaterial, in: Circle())
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .padding(.top, 4)
@@ -559,6 +551,54 @@ struct ContentView: View {
                     }
                 }
         )
+    }
+}
+
+// PlaceTitle is the place's name at the top of the page, after an arrow when it
+// is where the reader stands. It grows with the text size up to 1.3 times.
+struct PlaceTitle: View {
+    // name is the place's name, empty until one is known.
+    let name: String
+    // here reports whether the place is the reader's own position.
+    let here: Bool
+    // room is the width the arrow and the name share.
+    let room: CGFloat
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    // base is the name's size at the default text size.
+    static let base: CGFloat = 30
+    // arrow is the width the arrow and its gap take at the default text size.
+    private static let arrow: CGFloat = 28
+
+    // size is the name's size: it grows until its longest word would no longer
+    // fit on a line, and never drops below the default.
+    static func size(_ name: String, room: CGFloat, at textSize: DynamicTypeSize) -> CGFloat {
+        let grown = min(grownSize(base, relativeTo: .largeTitle, at: textSize), base * 1.3)
+        guard grown > base else { return base }
+        let plain = UIFont.systemFont(ofSize: base, weight: .semibold)
+        let font = plain.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: base) } ?? plain
+        let widest = name.split(separator: " ").map {
+            ceil((String($0) as NSString).size(withAttributes: [.font: font]).width)
+        }.max() ?? 0
+        guard widest > 0 else { return grown }
+        return max(base, min(grown, base * (room / widest) * 0.98))
+    }
+
+    var body: some View {
+        let growth = Self.size(name, room: here ? room - Self.arrow * 1.3 : room, at: textSize) / Self.base
+        HStack(spacing: 8) {
+            if here {
+                Image(systemName: "location.fill")
+                    .font(.system(size: 16 * growth, weight: .semibold))
+                    .foregroundStyle(Theme.muted)
+            }
+            if !name.isEmpty {
+                Text(name)
+                    .font(.system(size: Self.base * growth, weight: .semibold, design: .serif))
+                    .foregroundStyle(Theme.text)
+                    .lineLimit(TextLayout(textSize) == .across ? 2 : 3)
+            }
+        }
     }
 }
 
