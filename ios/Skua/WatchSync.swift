@@ -48,6 +48,9 @@ struct PhoneContext: Codable {
     // designs are the complication designs made on the phone, nil from a
     // phone that sends none, which leaves the watch's copy alone.
     var designs: [SavedDesign]? = nil
+    // warned are the ids of the official warnings the phone posted last, nil
+    // from a phone that sends none.
+    var warned: [String]? = nil
 }
 
 // ForecastPush is a forecast the phone fetched, sent for the watch's
@@ -92,9 +95,11 @@ enum WatchSync {
     static let settingsKey = "settings"
     // claimKey carries a RainClaim.
     static let claimKey = "claim"
+    // warningKey carries a WarningClaim.
+    static let warningKey = "warnings"
 
-    // phoneFreshFor is how long the phone's last word keeps the rain alert
-    // the phone's job. Past it the watch takes the alert over.
+    // phoneFreshFor is how long the phone's last word keeps the alerts the
+    // phone's job. Past it the watch takes them over.
     static let phoneFreshFor: TimeInterval = 40 * 60
 
     // urgentGap is the least time between routine urgent pushes, which keeps
@@ -219,10 +224,27 @@ enum WatchSync {
     // heard from recently, so its fetch, and its alert, are current. When the
     // phone goes quiet, is away, or alerts somewhere else, the watch alerts.
     static func watchDefers(context: PhoneContext?, watchPlace: SyncPlace?, now: Date) -> Bool {
-        guard let context, let shown = context.shown, shown.isFix,
-              context.settings.severeAlerts, context.settings.rainAlerts,
+        context?.settings.rainAlerts == true && watchDefersWarnings(context: context, watchPlace: watchPlace, now: now)
+    }
+
+    // watchDefersWarnings is the same rule for official warnings, which the
+    // rain switch has no say in.
+    static func watchDefersWarnings(context: PhoneContext?, watchPlace: SyncPlace?, now: Date) -> Bool {
+        guard let context, let shown = context.shown, shown.isFix, context.settings.severeAlerts,
               now.timeIntervalSince(context.sentAt) < phoneFreshFor else { return false }
         guard let watchPlace else { return true }
         return abs(watchPlace.lat - shown.lat) < 0.1 && abs(watchPlace.lon - shown.lon) < 0.1
+    }
+
+    // warnsFor reports whether the watch may post warnings for a place it
+    // follows: its own location, or the place the phone shows when the phone is
+    // there or the watch has no location of its own. A saved place, or one
+    // being looked at on the phone, is never posted for.
+    static func warnsFor(_ place: SyncPlace, choice: WatchPlaceChoice, located: Bool) -> Bool {
+        switch choice {
+        case .here: true
+        case .phone: place.isFix || !located
+        case .saved: false
+        }
     }
 }

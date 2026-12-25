@@ -190,6 +190,20 @@ final class WatchWarningsTests: XCTestCase {
         XCTAssertTrue(w.unchecked)
     }
 
+    // testPhonesWordIsRemembered checks the phone's claims keep the watch from
+    // posting the same warnings.
+    func testPhonesWordIsRemembered() {
+        let before = WatchPrefs.warned
+        defer { WatchPrefs.warned = before }
+        WatchPrefs.warned = []
+        let all = [warning("Tornado Warning", ends: nil), warning("Flood Warning", ends: nil), warning("Storm Warning", ends: nil)]
+        WatchLink.shared.receive(WatchSync.pack(WarningClaim(ids: [all[0].id]), as: WatchSync.warningKey))
+        XCTAssertEqual(WatchPrefs.warned, [all[0].id])
+        WatchLink.shared.receive(WatchSync.pack(WarningClaim(ids: [all[0].id, all[1].id]), as: WatchSync.warningKey))
+        let due = WarningAlert.due(all, enabled: true, defers: false, seen: WatchPrefs.warned, now: Date())
+        XCTAssertEqual(due.map(\.event), ["Storm Warning"])
+    }
+
     // testLateAnswerForTheOldPlaceIsDropped checks an ask overtaken by a move
     // never lands.
     func testLateAnswerForTheOldPlaceIsDropped() async {

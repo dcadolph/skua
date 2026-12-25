@@ -229,6 +229,7 @@ targets:
       - Skua/Nowcast.swift
       - Skua/BonxieArt.swift
       - Skua/RainAlert.swift
+      - Skua/WarningAlert.swift
       - Skua/Permission.swift
     info:
       path: SkuaWatch/Info.plist

@@ -26,7 +26,7 @@ struct SkuaWatchApp: App {
         }
         .backgroundTask(.appRefresh(WatchStore.refreshID)) {
             await store.refresh(force: true)
-            await WatchWarnings.shared.asking?.value
+            await WatchStore.warning?.value
         }
         .backgroundTask(.watchConnectivity) {
             await Self.drainPhone()
@@ -45,7 +45,7 @@ extension SkuaWatchApp {
             try? await Task.sleep(for: .seconds(1))
         }
         await WatchLink.alerting?.value
-        await WatchWarnings.shared.asking?.value
+        await WatchStore.warning?.value
     }
 }
 

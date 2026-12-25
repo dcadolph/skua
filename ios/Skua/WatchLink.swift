@@ -8,8 +8,8 @@ import WidgetKit
 // complication designs, and the forecast, so the watch and its complications
 // start from fresh data. It
 // spends the day's urgent complication pushes only by WatchSync's rule, takes
-// settings the watch changed, and trades rain alert claims so one device
-// posts each alert.
+// settings the watch changed, and trades claims on rain alerts and official
+// warnings so one device posts each.
 final class WatchLink: NSObject, WCSessionDelegate {
     // shared is the one link in the app.
     static let shared = WatchLink()
@@ -80,7 +80,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
     func sendContext(shown: SyncPlace?) {
         guard ready, let session else { return }
         let ctx = PhoneContext(settings: Self.settings(), shown: shown ?? lastPush?.place,
-                               places: Self.places(), sentAt: Date(), designs: DesignStore.saved())
+                               places: Self.places(), sentAt: Date(), designs: DesignStore.saved(),
+                               warned: Array(Notifier.posted.suffix(WarningAlert.told)))
         var dict = WatchSync.pack(ctx, as: WatchSync.contextKey)
         if let lastPush { dict.merge(WatchSync.pack(lastPush, as: WatchSync.forecastKey)) { a, _ in a } }
         try? session.updateApplicationContext(dict)
@@ -127,9 +128,19 @@ final class WatchLink: NSObject, WCSessionDelegate {
                                                 as: WatchSync.claimKey))
     }
 
+    // claim tells the watch which official warnings the phone has posted. Each
+    // context repeats the last few, in case this one is lost.
+    func claim(_ warnings: [WeatherAlert]) {
+        guard ready, let session else { return }
+        session.transferUserInfo(WatchSync.pack(WarningClaim(ids: warnings.map(\.id)), as: WatchSync.warningKey))
+    }
+
     // receive applies what the watch sent: newer settings, or its claim on a
-    // rain alert.
+    // rain alert or on official warnings.
     private func receive(_ dict: [String: Any]) {
+        if let claim = WatchSync.unpack(WarningClaim.self, from: dict, key: WatchSync.warningKey) {
+            Notifier.claimed(claim.ids)
+        }
         if let claim = WatchSync.unpack(RainClaim.self, from: dict, key: WatchSync.claimKey) {
             RainAlert.receive(claim)
         }

@@ -41,6 +41,9 @@ enum WatchCache {
         let lat: Double
         // lon is the longitude the forecast is for.
         let lon: Double
+        // own reports whether the watch may post warnings for this place, by
+        // WatchSync.warnsFor, nil in a cache from before it did.
+        var own: Bool? = nil
     }
 
     // url is the cache file, nil when the App Group is unavailable.
@@ -94,7 +97,7 @@ enum WatchCache {
         let fc = AirReads.carry(into: got, from: cached.forecast, near: true, now: now)
         let stored = Stored(
             forecast: fc, fetchedAt: now, place: cached.place,
-            zone: cached.zone, lat: lat, lon: lon)
+            zone: cached.zone, lat: lat, lon: lon, own: cached.own)
         save(stored)
         return stored
     }

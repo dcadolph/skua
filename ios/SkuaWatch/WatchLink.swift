@@ -1,4 +1,5 @@
 import Foundation
+import UserNotifications
 import WatchConnectivity
 import WidgetKit
 
@@ -22,6 +23,15 @@ enum WatchPrefs {
         set {
             SharedStore.defaults.set(try? JSONEncoder().encode(newValue), forKey: choiceKey)
         }
+    }
+
+    // warnedKey holds the ids of the official warnings either device posted.
+    private static let warnedKey = "skua.watch.warned"
+
+    // warned are the ids of the warnings either device posted, the newest last.
+    static var warned: [String] {
+        get { SharedStore.defaults.stringArray(forKey: warnedKey) ?? [] }
+        set { SharedStore.defaults.set(newValue, forKey: warnedKey) }
     }
 
     // context is the phone's last context, nil before the phone first sent one.
@@ -66,7 +76,8 @@ enum WatchPrefs {
 // WatchLink is the watch's side of the phone connection. It takes the
 // phone's settings, places, and forecasts, keeps the complications on the
 // newest forecast for the place the watch follows, sends settings changed on
-// the watch, and trades rain alert claims so one device posts each alert.
+// the watch, and trades claims on rain alerts and official warnings so one
+// device posts each.
 @MainActor
 final class WatchLink: NSObject, WCSessionDelegate {
     // shared is the one link in the app.
@@ -101,11 +112,19 @@ final class WatchLink: NSObject, WCSessionDelegate {
             WatchSync.pack(RainClaim(start: plan.start, fire: plan.fire, by: "watch"), as: WatchSync.claimKey))
     }
 
+    // claim tells the phone the watch has posted official warnings.
+    func claim(_ warnings: [WeatherAlert]) {
+        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
+        WCSession.default.transferUserInfo(
+            WatchSync.pack(WarningClaim(ids: warnings.map(\.id)), as: WatchSync.warningKey))
+    }
+
     // receive applies what the phone sent: its context, a forecast, or a
-    // claim on a rain alert.
+    // claim on a rain alert or on official warnings.
     func receive(_ dict: [String: Any]) {
         if let ctx = WatchSync.unpack(PhoneContext.self, from: dict, key: WatchSync.contextKey) {
             WatchPrefs.context = ctx
+            Self.heard(ctx.warned ?? [])
             let local = WatchPrefs.settings
             let merged = WatchSync.newer(local, ctx.settings)
             if merged != local {
@@ -122,6 +141,18 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if let claim = WatchSync.unpack(RainClaim.self, from: dict, key: WatchSync.claimKey) {
             RainAlert.receive(claim)
         }
+        if let claim = WatchSync.unpack(WarningClaim.self, from: dict, key: WatchSync.warningKey) {
+            Self.heard(claim.ids)
+        }
+    }
+
+    // heard records the warnings the phone has posted, so the watch does not,
+    // and takes the watch's own copy down when the word came late.
+    private static func heard(_ ids: [String]) {
+        guard !ids.isEmpty else { return }
+        WatchPrefs.warned = WarningAlert.remember(ids, in: WatchPrefs.warned)
+        UNUserNotificationCenter.current().removeDeliveredNotifications(
+            withIdentifiers: ids.map(WarningAlert.watchRequest))
     }
 
     // take saves a pushed forecast when it is for the place the watch follows
@@ -138,12 +169,13 @@ final class WatchLink: NSObject, WCSessionDelegate {
         let stored = WatchCache.Stored(
             forecast: push.forecast, fetchedAt: push.fetchedAt, place: push.place.name,
             zone: push.place.zone ?? cached?.zone ?? TimeZone.current.identifier,
-            lat: push.place.lat, lon: push.place.lon)
+            lat: push.place.lat, lon: push.place.lon,
+            own: WatchSync.warnsFor(push.place, choice: WatchPrefs.choice, located: WatchStore.located))
         WatchCache.save(stored)
         WidgetCenter.shared.reloadAllTimelines()
         WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
         store?.show(stored)
-        WatchStore.checkWarnings(lat: stored.lat, lon: stored.lon)
+        WatchStore.checkWarnings(lat: stored.lat, lon: stored.lon, own: WatchStore.owns(stored))
         alerting = Task { await alert(stored) }
     }
 
@@ -171,6 +203,30 @@ final class WatchLink: NSObject, WCSessionDelegate {
         if let plan = RainAlert.update(stored.forecast, place: stored.place, allowed: allowed, defers: defers) {
             shared.claim(plan)
         }
+    }
+
+    // alertWarnings posts the Severe and Extreme warnings held for a place that
+    // neither device has posted, deferring to the phone by WatchSync's rule,
+    // and claims what it posts.
+    static func alertWarnings(lat: Double, lon: Double) async {
+        let held = WatchWarnings.shared.held(lat: lat, lon: lon)
+        guard !held.isEmpty else { return }
+        let allowed = await Permission.alerts() == .allowed
+        // The name comes with the forecast, which may have failed.
+        let name = WatchCache.load().flatMap { abs($0.lat - lat) < 0.02 && abs($0.lon - lon) < 0.02 ? $0.place : nil } ?? ""
+        let here = SyncPlace(name: name, lat: lat, lon: lon, zone: nil, isFix: false)
+        let now = Date()
+        let due = WarningAlert.due(
+            held, enabled: allowed && WatchPrefs.settings.severeAlerts,
+            defers: WatchSync.watchDefersWarnings(context: WatchPrefs.context, watchPlace: here, now: now),
+            seen: WatchPrefs.warned, now: now)
+        guard !due.isEmpty else { return }
+        WatchPrefs.warned = WarningAlert.remember(due.map(\.id), in: WatchPrefs.warned)
+        for a in due {
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
+                identifier: WarningAlert.watchRequest(a.id), content: WarningAlert.content(a, place: name), trigger: nil))
+        }
+        shared.claim(due)
     }
 
     // session activationDidCompleteWith picks up a context that arrived

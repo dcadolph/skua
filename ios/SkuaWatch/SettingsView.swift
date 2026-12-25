@@ -60,7 +60,11 @@ struct SettingsView: View {
             } header: {
                 Text("Alerts")
             } footer: {
-                Text(alertNote)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(alertNote)
+                    Text("Warnings come from the National Weather Service and cover the United States.")
+                    Text("With your iPhone away, warnings can arrive late. Don't rely on Skua alone in an emergency.")
+                }
             }
             Section("Weather data") {
                 if let attribution {
@@ -95,15 +99,15 @@ struct SettingsView: View {
         }
     }
 
-    // alertNote says which device posts rain alerts and when the phone was
-    // last heard from.
+    // alertNote says which device posts rain alerts and warnings, and when the
+    // phone was last heard from.
     private var alertNote: String {
         guard let context else {
-            return "The watch posts rain alerts itself until your iPhone opens Skua."
+            return "The watch posts rain alerts and warnings itself until your iPhone opens Skua."
         }
         let mins = max(0, Int(Date().timeIntervalSince(context.sentAt) / 60))
         let heard = mins < 1 ? "just now" : mins < 60 ? "\(mins) min ago" : "\(mins / 60) hr ago"
-        return "Your iPhone sends rain alerts for where you are while its forecast is current. "
+        return "Your iPhone sends rain alerts and warnings for where you are while its forecast is current. "
             + "The watch takes over when it is not. iPhone last heard from \(heard)."
     }
 }

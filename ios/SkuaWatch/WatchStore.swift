@@ -26,8 +26,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     @Published private(set) var refreshed = false
     // manager finds the watch's location.
     private let manager = CLLocationManager()
-    // located resumes the pending location request.
-    private var located: CheckedContinuation<CLLocation?, Never>?
+    // fix resumes the pending location request.
+    private var fix: CheckedContinuation<CLLocation?, Never>?
     // answered resumes whoever waits for the person's answer about location.
     private var answered: CheckedContinuation<Void, Never>?
     // log records fetch failures for device debugging.
@@ -74,11 +74,12 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
                 warnings ?? [], failed: UserDefaults.standard.bool(forKey: "SkuaWatchUnchecked"),
                 lat: fixture.lat, lon: fixture.lon)
             WidgetCenter.shared.reloadAllTimelines()
-            // -SkuaWatchAlert runs the real rain alert on the recording.
+            // -SkuaWatchAlert runs the real alerts on the recording.
             if UserDefaults.standard.bool(forKey: "SkuaWatchAlert") {
                 await requestAlerts()
                 RainAlert.forgetForCapture()
                 await WatchLink.alert(fixture)
+                await WatchLink.alertWarnings(lat: fixture.lat, lon: fixture.lon)
             }
             return
         }
@@ -88,7 +89,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             show(cached)
             schedule(after: cached.forecast)
             // The complications refresh this cache without asking for warnings.
-            Self.checkWarnings(lat: cached.lat, lon: cached.lon, byHand: byHand)
+            Self.checkWarnings(lat: cached.lat, lon: cached.lon, own: Self.owns(cached), byHand: byHand)
             return
         }
         let cached = WatchCache.load()
@@ -103,7 +104,9 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         placeless = false
         WatchCache.hasPlace = true
-        Self.checkWarnings(lat: lat, lon: lon, byHand: byHand)
+        let own = fixed.map { WatchSync.warnsFor($0, choice: WatchPrefs.choice, located: Self.located) }
+            ?? (loc != nil || cached.map(Self.owns) ?? false)
+        Self.checkWarnings(lat: lat, lon: lon, own: own, byHand: byHand)
         do {
             let near = cached.map { abs($0.lat - lat) < 0.05 && abs($0.lon - lon) < 0.05 } ?? false
             let fc = AirReads.carry(
@@ -114,7 +117,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
                 zone = fixed.zone.flatMap(TimeZone.init(identifier:)) ?? zone
             }
             let stored = WatchCache.Stored(
-                forecast: fc, fetchedAt: Date(), place: name, zone: zone.identifier, lat: lat, lon: lon)
+                forecast: fc, fetchedAt: Date(), place: name, zone: zone.identifier, lat: lat, lon: lon, own: own)
             WatchCache.save(stored)
             show(stored)
             failed = false
@@ -129,12 +132,31 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    // checkWarnings asks for a place's official warnings, except in a test run
-    // or a capture, which stay off the network.
-    static func checkWarnings(lat: Double, lon: Double, byHand: Bool = false) {
+    // warning is the latest check for warnings and the alerts it calls for,
+    // which a background wake waits on.
+    private(set) static var warning: Task<Void, Never>?
+
+    // checkWarnings asks for a place's official warnings, then posts what they
+    // call for when own says the place is one to post for. A test run or a
+    // capture stays off the network.
+    static func checkWarnings(lat: Double, lon: Double, own: Bool, byHand: Bool = false) {
         guard !isTest, !isFixture else { return }
         WatchWarnings.shared.check(lat: lat, lon: lon, byHand: byHand)
+        let (earlier, asking) = (warning, WatchWarnings.shared.asking)
+        warning = Task {
+            await earlier?.value
+            await asking?.value
+            if own { await WatchLink.alertWarnings(lat: lat, lon: lon) }
+        }
     }
+
+    // owns reports whether a cached place is one the watch posts warnings for.
+    static func owns(_ stored: WatchCache.Stored) -> Bool {
+        stored.own ?? (WatchPrefs.choice == .here)
+    }
+
+    // located reports whether the watch may use its own location.
+    static var located: Bool { Permission(CLLocationManager().authorizationStatus) == .allowed }
 
     // fixedPlace is the place the watch follows when it is not its own
     // location: the phone's shown place or a saved one, nil for here, and nil
@@ -236,9 +258,12 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         #endif
     }
 
-    // requestAlerts asks once for permission to post rain alerts.
+    // requestAlerts asks once for permission to post alerts, then posts any
+    // warning that came before the answer.
     func requestAlerts() async {
         _ = await Permission.askAlerts()
+        guard let cached = WatchCache.load() else { return }
+        Self.checkWarnings(lat: cached.lat, lon: cached.lon, own: Self.owns(cached))
     }
 
     // naming returns the place's name and time zone: the cached ones when the
@@ -279,7 +304,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         guard Permission(manager.authorizationStatus) == .allowed else { return nil }
         return await withCheckedContinuation { c in
-            located = c
+            fix = c
             manager.requestLocation()
         }
     }
@@ -295,15 +320,15 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         Task { @MainActor in
-            located?.resume(returning: locations.last)
-            located = nil
+            fix?.resume(returning: locations.last)
+            fix = nil
         }
     }
 
     nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         Task { @MainActor in
-            located?.resume(returning: nil)
-            located = nil
+            fix?.resume(returning: nil)
+            fix = nil
         }
     }
 

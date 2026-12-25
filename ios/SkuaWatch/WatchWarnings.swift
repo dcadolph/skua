@@ -95,6 +95,12 @@ final class WatchWarnings: ObservableObject {
         refreshStanding()
     }
 
+    // held returns the warnings that stand now for a point, whatever is on screen.
+    func held(lat: Double, lon: Double, now: Date = Date()) -> [WeatherAlert] {
+        guard let kept, kept.covers(lat, lon) else { return [] }
+        return kept.alerts.filter { $0.stands(at: now) }
+    }
+
     // mayAsk reports whether a place is due an ask: always by hand or for a
     // new place, and otherwise once the gap since the last one has passed. A
     // last ask in the future means the clock moved, so it does not count.

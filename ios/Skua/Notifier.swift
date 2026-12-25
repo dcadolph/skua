@@ -15,6 +15,23 @@ enum Notifier {
     // seenKey tracks already-notified alerts so each fires once.
     private static let seenKey = "skua.notified"
 
+    // postedKey tracks the alerts this phone posted itself, which it tells the
+    // watch. Those the watch posted are only in seenKey.
+    private static let postedKey = "skua.notified.here"
+
+    // posted are the ids of the alerts this phone posted last, the newest last.
+    static var posted: [String] { UserDefaults.standard.stringArray(forKey: postedKey) ?? [] }
+
+    // claimed records the warnings the watch has posted, so the phone does not
+    // post them again.
+    static func claimed(_ ids: [String]) { remember(ids, under: seenKey) }
+
+    // remember adds ids to a stored list, the newest last.
+    private static func remember(_ ids: [String], under key: String) {
+        let d = UserDefaults.standard
+        d.set(WarningAlert.remember(ids, in: d.stringArray(forKey: key) ?? []), forKey: key)
+    }
+
     // lightningSeenKey tracks the last notified storm so each fires once.
     private static let lightningSeenKey = "skua.lightning.notified"
 
@@ -38,25 +55,25 @@ enum Notifier {
     }
 
     // notify raises one notification per unseen severe alert, unless alerts are
-    // switched off or the system does not allow them.
+    // switched off or the system does not allow them, and claims them with the
+    // watch.
     static func notify(alerts: [WeatherAlert], place: String) async {
         guard !TestRun.isOn else { return }
         guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return }
-        let now = Date()
-        let severe = alerts.filter { ($0.severity == "Severe" || $0.severity == "Extreme") && $0.stands(at: now) }
-        guard !severe.isEmpty, await Permission.alerts() == .allowed else { return }
-        var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
-        for a in severe where !seen.contains(a.id) {
-            let content = UNMutableNotificationContent()
-            content.title = alertTitle(a.event, place: place)
-            content.body = a.headline.isEmpty ? a.area : a.headline
-            content.sound = .default
+        let allowed = await Permission.alerts() == .allowed
+        let due = WarningAlert.due(
+            alerts, enabled: allowed, defers: false, seen: UserDefaults.standard.stringArray(forKey: seenKey) ?? [], now: Date())
+        guard !due.isEmpty else { return }
+        for a in due {
             let req = UNNotificationRequest(
-                identifier: a.id, content: content, trigger: nil)
+                identifier: a.id, content: WarningAlert.content(a, place: place), trigger: nil)
             try? await UNUserNotificationCenter.current().add(req)
-            seen.insert(a.id)
         }
-        UserDefaults.standard.set(Array(seen.suffix(50)), forKey: seenKey)
+        remember(due.map(\.id), under: seenKey)
+        remember(due.map(\.id), under: postedKey)
+        #if os(iOS)
+        WatchLink.shared.claim(due)
+        #endif
     }
 
     // notifyLightning raises one notification when a storm is imminent or the
@@ -113,6 +130,9 @@ enum Notifier {
             scheduleRefresh()
             return
         }
+        #if os(iOS)
+        WatchLink.shared.start()
+        #endif
         if let found = try? await SkuaClient.shared.alerts(lat: loc.lat, lon: loc.lon) {
             await notify(alerts: found.alerts, place: loc.name)
         }
@@ -120,7 +140,6 @@ enum Notifier {
         if let fc {
             let allowed = await Permission.alerts() == .allowed
             #if os(iOS)
-            WatchLink.shared.start()
             WatchLink.shared.phoneFetched(
                 fc, place: SyncPlace(name: loc.name, lat: loc.lat, lon: loc.lon, zone: TimeZone.current.identifier, isFix: true))
             if let plan = RainAlert.update(fc, place: loc.name, allowed: allowed) { WatchLink.shared.claim(plan) }
