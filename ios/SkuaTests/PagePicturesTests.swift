@@ -79,6 +79,13 @@ final class PagePicturesTests: XCTestCase {
                 NowcastCard(minutely: rain([12, 18.5, 0.02, 3]))
                 NowcastCard(minutely: rain([0, 0.02, 0.1, 0.15]))
             })),
+            ("alerts", AnyView(VStack(spacing: 14) {
+                AlertsSection(alerts: [WeatherAlert(
+                    event: "Severe Thunderstorm Warning", headline: "", severity: "Severe", urgency: "Immediate",
+                    area: "Travis, TX", onset: now, ends: now.addingTimeInterval(3600), description: "",
+                    instruction: "")], unchecked: true)
+                AlertsSection(alerts: [], unchecked: true)
+            })),
             ("graph", AnyView(GraphCard(hours: showers, seriesID: "rain", onSeriesChange: { _ in }))),
             ("moon", AnyView(MoonCard(moon: MoonInfo(
                 phase: 0.62, illumination: 0.86, name: "Waning gibbous", index: 5)))),
