@@ -16,9 +16,12 @@ final class WarningAlertTests: XCTestCase {
     }
 
     // context is the phone's word some minutes ago.
-    private func context(minutes: Double, shown: SyncPlace?, alerts: Bool = true, rain: Bool = true) -> PhoneContext {
+    private func context(minutes: Double, shown: SyncPlace?, alerts: Bool = true, rain: Bool = true,
+                         mayPost: Bool? = nil, checked: Double? = nil) -> PhoneContext {
         let s = SyncSettings(imperial: true, severeAlerts: alerts, rainAlerts: rain, changedAt: now)
-        return PhoneContext(settings: s, shown: shown, places: [], sentAt: now.addingTimeInterval(-minutes * 60))
+        return PhoneContext(settings: s, shown: shown, places: [], sentAt: now.addingTimeInterval(-minutes * 60),
+                            mayPost: mayPost,
+                            checked: WarningCheck(lat: here.lat, lon: here.lon, at: now.addingTimeInterval(-(checked ?? minutes) * 60)))
     }
 
     // testWatchDefersOnlyToANearFreshPhone checks when the phone can be counted
@@ -34,8 +37,59 @@ final class WarningAlertTests: XCTestCase {
         XCTAssertFalse(defers(context(minutes: 41, shown: here), at: here))
         XCTAssertFalse(defers(context(minutes: 10, shown: here), at: away))
         XCTAssertFalse(defers(context(minutes: 10, shown: away), at: away), "the phone is only looking at it")
+        XCTAssertTrue(defers(context(minutes: 10, shown: away), at: here), "it still checks where it is")
+        XCTAssertFalse(defers(context(minutes: 1, shown: here, checked: 41), at: here), "a forecast is not a check")
+        var never = context(minutes: 1, shown: here)
+        never.checked = nil
+        XCTAssertFalse(defers(never, at: here), "its check failed")
+        let mileOff = SyncPlace(name: "", lat: here.lat + 0.07, lon: here.lon, zone: nil, isFix: false)
+        XCTAssertFalse(defers(context(minutes: 1, shown: here), at: mileOff), "a warning's area can end between them")
+        XCTAssertTrue(WatchSync.watchDefers(context: context(minutes: 1, shown: here), watchPlace: mileOff, now: now))
         XCTAssertFalse(defers(context(minutes: 10, shown: here, alerts: false), at: here))
         XCTAssertFalse(defers(nil, at: here))
+    }
+
+    // testWhoPostsByThePhonesPermission checks the watch waits for a phone that
+    // may post or does not say, and not for one that may not, for warnings and
+    // for rain, and that the watch still needs its own switch and permission.
+    func testWhoPostsByThePhonesPermission() {
+        for (mayPost, waits) in [(true, true), (nil, true), (false, false)] as [(Bool?, Bool)] {
+            let c = context(minutes: 10, shown: here, mayPost: mayPost)
+            let warnings = WatchSync.watchDefersWarnings(context: c, watchPlace: here, now: now)
+            let rain = WatchSync.watchDefers(context: c, watchPlace: here, now: now)
+            XCTAssertEqual(warnings, waits, "warnings, \(String(describing: mayPost))")
+            XCTAssertEqual(rain, waits, "rain, \(String(describing: mayPost))")
+            let plan = RainAlert.Plan(fire: now.addingTimeInterval(900), start: now.addingTimeInterval(1800), title: "", body: "")
+            for enabled in [true, false] {
+                let due = WarningAlert.due([warning("Tornado Warning")], enabled: enabled, defers: warnings, seen: [], now: now)
+                XCTAssertEqual(due.isEmpty, waits || !enabled)
+                let step = RainAlert.decide(plan: plan, enabled: enabled, defers: rain, lastStart: nil, lastFire: nil, peer: nil, now: now)
+                XCTAssertEqual(step, waits || !enabled ? .withdraw : .schedule(plan))
+            }
+        }
+    }
+
+    // testRainIsNeverLeftToNobody checks a rain has one device to post it when
+    // the phone's permission changes with the rain already claimed.
+    func testRainIsNeverLeftToNobody() {
+        let plan = RainAlert.Plan(fire: now.addingTimeInterval(900), start: now.addingTimeInterval(1800), title: "", body: "")
+        let refused = context(minutes: 0, shown: here, mayPost: false)
+        func claim(_ by: String, fires: TimeInterval) -> RainClaim {
+            RainClaim(start: plan.start, fire: now.addingTimeInterval(fires), by: by)
+        }
+        XCTAssertFalse(WatchSync.holds(claim("phone", fires: 900), context: refused), "it will never show")
+        XCTAssertTrue(WatchSync.holds(claim("phone", fires: -60), context: refused), "it already showed")
+        XCTAssertTrue(WatchSync.holds(claim("phone", fires: 900), context: context(minutes: 0, shown: here, mayPost: true)))
+        XCTAssertTrue(WatchSync.holds(claim("phone", fires: 900), context: nil))
+        // The watch claimed the rain, then the phone was allowed.
+        let watch = RainAlert.decide(plan: plan, enabled: true, defers: true, lastStart: plan.start, lastFire: plan.fire, peer: nil, now: now)
+        XCTAssertEqual(watch, .keep)
+        let phone = RainAlert.decide(plan: plan, enabled: true, defers: false, lastStart: nil, lastFire: nil,
+                                     peer: claim("watch", fires: 900), now: now)
+        XCTAssertEqual(phone, .withdraw)
+        let other = RainAlert.decide(plan: plan, enabled: true, defers: true, lastStart: now.addingTimeInterval(-7200),
+                                     lastFire: now.addingTimeInterval(-8000), peer: nil, now: now)
+        XCTAssertEqual(other, .withdraw)
     }
 
     // testDue checks what is posted: Severe and Extreme that stand, once each,
@@ -66,6 +120,7 @@ final class WarningAlertTests: XCTestCase {
     // is never posted for.
     func testWarnsOnlyWhereThePersonIs() {
         XCTAssertTrue(WatchSync.warnsFor(here, choice: .here, located: true))
+        XCTAssertFalse(WatchSync.warnsFor(away, choice: .here, located: true), "a fix failed and the phone shows elsewhere")
         XCTAssertTrue(WatchSync.warnsFor(here, choice: .phone, located: true))
         XCTAssertFalse(WatchSync.warnsFor(away, choice: .phone, located: true))
         XCTAssertTrue(WatchSync.warnsFor(away, choice: .phone, located: false))
@@ -90,5 +145,8 @@ final class WarningAlertTests: XCTestCase {
                                    key: WatchSync.contextKey)
         XCTAssertNotNil(old)
         XCTAssertNil(old?.warned)
+        XCTAssertNil(old?.mayPost)
+        let refused = WatchSync.pack(context(minutes: 1, shown: here, mayPost: false), as: WatchSync.contextKey)
+        XCTAssertEqual(WatchSync.unpack(PhoneContext.self, from: refused, key: WatchSync.contextKey)?.mayPost, false)
     }
 }

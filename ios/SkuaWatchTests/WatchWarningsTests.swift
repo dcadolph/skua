@@ -88,6 +88,7 @@ final class WatchWarningsTests: XCTestCase {
         XCTAssertTrue(try NationalWeatherService.read(Data("{}".utf8), status: 400).isEmpty)
         XCTAssertThrowsError(try NationalWeatherService.read(Data(#"{"features":[]}"#.utf8), status: 500))
         XCTAssertThrowsError(try NationalWeatherService.read(Data("<html>busy</html>".utf8), status: 200))
+        XCTAssertThrowsError(try NationalWeatherService.read(Data("{}".utf8), status: 200), "no list is not an all clear")
         let bare = #"{"features":[{"properties":{"event":"Tornado Warning","ends":"soon","expires":null}}]}"#
         let got = try XCTUnwrap(try NationalWeatherService.read(Data(bare.utf8), status: 200).first)
         XCTAssertEqual(got.event, "Tornado Warning")
@@ -202,6 +203,20 @@ final class WatchWarningsTests: XCTestCase {
         WatchLink.shared.receive(WatchSync.pack(WarningClaim(ids: [all[0].id, all[1].id]), as: WatchSync.warningKey))
         let due = WarningAlert.due(all, enabled: true, defers: false, seen: WatchPrefs.warned, now: Date())
         XCTAssertEqual(due.map(\.event), ["Storm Warning"])
+    }
+
+    // testClaimsWaitForTheLink checks a warning posted before the link to the
+    // phone is up is still claimed later.
+    func testClaimsWaitForTheLink() {
+        let before = WatchPrefs.unclaimed
+        defer { WatchPrefs.unclaimed = before }
+        WatchPrefs.unclaimed = []
+        WatchLink.shared.claim(["a"], up: false)
+        WatchLink.shared.claim(["b"], up: false)
+        WatchLink.shared.claim([], up: false)
+        XCTAssertEqual(WatchPrefs.unclaimed, ["a", "b"])
+        WatchLink.shared.claim([], up: true)
+        XCTAssertEqual(WatchPrefs.unclaimed, [])
     }
 
     // testLateAnswerForTheOldPlaceIsDropped checks an ask overtaken by a move

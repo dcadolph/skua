@@ -105,6 +105,9 @@ struct SettingsView: View {
         guard let context else {
             return "The watch posts rain alerts and warnings itself until your iPhone opens Skua."
         }
+        if context.mayPost == false {
+            return "Your iPhone isn't allowed to post notifications for Skua, so the watch posts rain alerts and warnings itself."
+        }
         let mins = max(0, Int(Date().timeIntervalSince(context.sentAt) / 60))
         let heard = mins < 1 ? "just now" : mins < 60 ? "\(mins) min ago" : "\(mins / 60) hr ago"
         return "Your iPhone sends rain alerts and warnings for where you are while its forecast is current. "

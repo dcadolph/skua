@@ -25,8 +25,7 @@ struct SkuaWatchApp: App {
                 }
         }
         .backgroundTask(.appRefresh(WatchStore.refreshID)) {
-            await store.refresh(force: true)
-            await WatchStore.warning?.value
+            await store.refreshInBackground()
         }
         .backgroundTask(.watchConnectivity) {
             await Self.drainPhone()

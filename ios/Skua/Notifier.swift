@@ -56,24 +56,29 @@ enum Notifier {
 
     // notify raises one notification per unseen severe alert, unless alerts are
     // switched off or the system does not allow them, and claims them with the
-    // watch.
-    static func notify(alerts: [WeatherAlert], place: String) async {
-        guard !TestRun.isOn else { return }
-        guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return }
+    // watch. It reports whether nothing due was left unposted. A post that fails
+    // is forgotten, so the next check tries it again.
+    @discardableResult
+    static func notify(alerts: [WeatherAlert], place: String) async -> Bool {
+        guard !TestRun.isOn else { return false }
+        guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return false }
         let allowed = await Permission.alerts() == .allowed
         let due = WarningAlert.due(
             alerts, enabled: allowed, defers: false, seen: UserDefaults.standard.stringArray(forKey: seenKey) ?? [], now: Date())
-        guard !due.isEmpty else { return }
-        for a in due {
-            let req = UNNotificationRequest(
-                identifier: a.id, content: WarningAlert.content(a, place: place), trigger: nil)
-            try? await UNUserNotificationCenter.current().add(req)
-        }
+        guard !due.isEmpty else { return allowed }
         remember(due.map(\.id), under: seenKey)
-        remember(due.map(\.id), under: postedKey)
+        let posted = await WarningAlert.post(due) { a in
+            UNNotificationRequest(identifier: a.id, content: WarningAlert.content(a, place: place), trigger: nil)
+        }
+        let missed = due.map(\.id).filter { id in !posted.contains { $0.id == id } }
+        UserDefaults.standard.set(
+            (UserDefaults.standard.stringArray(forKey: seenKey) ?? []).filter { !missed.contains($0) }, forKey: seenKey)
+        guard !posted.isEmpty else { return false }
+        remember(posted.map(\.id), under: postedKey)
         #if os(iOS)
-        WatchLink.shared.claim(due)
+        WatchLink.shared.claim(posted)
         #endif
+        return missed.isEmpty
     }
 
     // notifyLightning raises one notification when a storm is imminent or the
@@ -132,15 +137,19 @@ enum Notifier {
         }
         #if os(iOS)
         WatchLink.shared.start()
+        await WatchLink.shared.permissionRead(await Permission.alerts())
         #endif
         if let found = try? await SkuaClient.shared.alerts(lat: loc.lat, lon: loc.lon) {
-            await notify(alerts: found.alerts, place: loc.name)
+            let posted = await notify(alerts: found.alerts, place: loc.name)
+            #if os(iOS)
+            if posted, loc.here { await WatchLink.shared.warningsChecked(lat: loc.lat, lon: loc.lon) }
+            #endif
         }
         let fc = loc.here ? try? await WeatherKitProvider.forecastWithFallback(lat: loc.lat, lon: loc.lon) : nil
         if let fc {
             let allowed = await Permission.alerts() == .allowed
             #if os(iOS)
-            WatchLink.shared.phoneFetched(
+            await WatchLink.shared.phoneFetched(
                 fc, place: SyncPlace(name: loc.name, lat: loc.lat, lon: loc.lon, zone: TimeZone.current.identifier, isFix: true))
             if let plan = RainAlert.update(fc, place: loc.name, allowed: allowed) { WatchLink.shared.claim(plan) }
             // The control shows the place on screen, which may be another one.

@@ -51,6 +51,23 @@ struct PhoneContext: Codable {
     // warned are the ids of the official warnings the phone posted last, nil
     // from a phone that sends none.
     var warned: [String]? = nil
+    // mayPost reports whether the system lets the phone post notifications,
+    // nil from a phone that does not say, which is taken as one that may.
+    var mayPost: Bool? = nil
+    // checked is the phone's last good check for warnings, nil before one, when
+    // the watch posts them itself.
+    var checked: WarningCheck? = nil
+}
+
+// WarningCheck is the phone's last good check for official warnings where it
+// is, with whatever it called for posted.
+struct WarningCheck: Codable, Equatable {
+    // lat is the latitude checked.
+    let lat: Double
+    // lon is the longitude checked.
+    let lon: Double
+    // at is when the check was finished.
+    let at: Date
 }
 
 // ForecastPush is a forecast the phone fetched, sent for the watch's
@@ -220,30 +237,47 @@ enum WatchSync {
 
     // watchDefers reports whether the watch leaves the rain alert to the
     // phone. The phone alerts for its own location, so the watch defers when
-    // it follows the same spot, the phone's alerts are on, and the phone was
-    // heard from recently, so its fetch, and its alert, are current. When the
-    // phone goes quiet, is away, or alerts somewhere else, the watch alerts.
+    // it follows the same spot, the phone's alerts are on, the system lets the
+    // phone post them, and the phone was heard from recently, so its fetch, and
+    // its alert, are current. When the phone goes quiet, is away, may not post,
+    // or alerts somewhere else, the watch alerts.
     static func watchDefers(context: PhoneContext?, watchPlace: SyncPlace?, now: Date) -> Bool {
-        context?.settings.rainAlerts == true && watchDefersWarnings(context: context, watchPlace: watchPlace, now: now)
-    }
-
-    // watchDefersWarnings is the same rule for official warnings, which the
-    // rain switch has no say in.
-    static func watchDefersWarnings(context: PhoneContext?, watchPlace: SyncPlace?, now: Date) -> Bool {
-        guard let context, let shown = context.shown, shown.isFix, context.settings.severeAlerts,
+        guard let context, context.settings.rainAlerts, phonePosts(context), let shown = context.shown, shown.isFix,
               now.timeIntervalSince(context.sentAt) < phoneFreshFor else { return false }
         guard let watchPlace else { return true }
         return abs(watchPlace.lat - shown.lat) < 0.1 && abs(watchPlace.lon - shown.lon) < 0.1
     }
 
+    // phonePosts reports whether the phone posts alerts at all: Skua's switch is
+    // on there, and the system allows it or the phone does not say.
+    private static func phonePosts(_ context: PhoneContext) -> Bool {
+        context.settings.severeAlerts && context.mayPost != false
+    }
+
+    // holds reports whether the phone's claim on a rain alert still counts on
+    // the watch. A phone that may not post never shows one due after it said so.
+    static func holds(_ claim: RainClaim, context: PhoneContext?) -> Bool {
+        guard let context, context.mayPost == false, claim.by == "phone" else { return true }
+        return claim.fire <= context.sentAt
+    }
+
+    // watchDefersWarnings reports whether the watch leaves official warnings to
+    // the phone. A forecast from the phone says nothing about its warnings, so
+    // this needs a good check of its own, made lately and at the watch's own
+    // spot. A warning's area can end between two people a few miles apart.
+    static func watchDefersWarnings(context: PhoneContext?, watchPlace: SyncPlace, now: Date) -> Bool {
+        guard let context, phonePosts(context), let checked = context.checked,
+              now.timeIntervalSince(checked.at) < phoneFreshFor else { return false }
+        return abs(watchPlace.lat - checked.lat) < 0.02 && abs(watchPlace.lon - checked.lon) < 0.02
+    }
+
     // warnsFor reports whether the watch may post warnings for a place it
-    // follows: its own location, or the place the phone shows when the phone is
-    // there or the watch has no location of its own. A saved place, or one
-    // being looked at on the phone, is never posted for.
+    // follows, when that place came from the phone: the phone is there, or the
+    // watch has no location of its own. A saved place, or one being looked at on
+    // the phone, is never posted for.
     static func warnsFor(_ place: SyncPlace, choice: WatchPlaceChoice, located: Bool) -> Bool {
         switch choice {
-        case .here: true
-        case .phone: place.isFix || !located
+        case .here, .phone: place.isFix || !located
         case .saved: false
         }
     }

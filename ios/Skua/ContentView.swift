@@ -151,6 +151,9 @@ struct ContentView: View {
             Task { await alertsAccess.refresh() }
             Task { await store.reloadIfStale(level: level, next: calendar.nextEvent) }
         }
+        .onChange(of: alertsAccess.permission) { answer in
+            if let answer { WatchLink.shared.permissionRead(answer) }
+        }
         .onReceive(NotificationCenter.default.publisher(for: WatchLink.settingsChanged)) { _ in
             style.refresh()
             Task { await store.load(level: level, next: calendar.nextEvent) }

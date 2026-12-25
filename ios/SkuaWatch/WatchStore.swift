@@ -91,8 +91,16 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         SharedStore.defaults.removeObject(forKey: WatchCache.fixtureKey)
         #endif
+        // The complications and the phone keep the cache fresh for its own place,
+        // so the watch checks it has not left that place.
+        var fix: CLLocation?
         if !force, let cached = WatchCache.load(), Date().timeIntervalSince(cached.fetchedAt) < WatchCache.freshFor {
             show(cached)
+            refreshed = true
+            if Self.fixedPlace() == nil { fix = await location() }
+        }
+        if !force, let cached = WatchCache.load(), Date().timeIntervalSince(cached.fetchedAt) < WatchCache.freshFor,
+           fix.map({ WatchCache.covers(cached, $0.coordinate.latitude, $0.coordinate.longitude) }) ?? true {
             schedule(after: cached.forecast)
             // The complications refresh this cache without asking for warnings.
             Self.checkWarnings(lat: cached.lat, lon: cached.lon, own: Self.owns(cached), byHand: byHand)
@@ -100,7 +108,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         let cached = WatchCache.load()
         let chosen = Self.fixedPlace()
-        let loc = chosen == nil ? await location() : nil
+        var loc = fix
+        if chosen == nil, loc == nil { loc = await location() }
         // With no location of its own yet, the watch follows the phone.
         let fixed = chosen ?? (loc == nil && cached == nil ? WatchPrefs.context?.shown : nil)
         guard let lat = fixed?.lat ?? loc?.coordinate.latitude ?? cached?.lat,
@@ -134,6 +143,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         } catch {
             Self.log.error("watch forecast failed: \(String(describing: error), privacy: .public)")
             failed = true
+            // The warnings follow the place even when its forecast does not come.
+            WatchWarnings.shared.show(lat: lat, lon: lon)
             schedule(after: forecast)
         }
     }
@@ -149,6 +160,13 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     // idle returns once the refresh on its way has finished.
     private func idle() async {
         await withCheckedContinuation { waiting.append($0) }
+    }
+
+    // refreshInBackground refreshes during a background wake, or waits for the
+    // refresh already on its way, and returns once any warning is posted.
+    func refreshInBackground() async {
+        if busy { await idle() } else { await refresh(force: true) }
+        await Self.warning?.value
     }
 
     // warning is the latest check for warnings and the alerts it calls for,

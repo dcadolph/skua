@@ -29,6 +29,25 @@ final class WatchLink: NSObject, WCSessionDelegate {
     // lastPush is the latest forecast sent, kept so each new context carries it.
     private var lastPush: ForecastPush?
 
+    // mayPost reports whether the system lets this phone post notifications,
+    // nil before the first answer is read.
+    private var mayPost: Bool?
+
+    // checked is this phone's last good check for warnings where it is.
+    private var checked: WarningCheck?
+
+    // placeKey records the last place sent, for a launch that has no forecast yet.
+    private static let placeKey = "skua.watch.lastPlace"
+
+    // lastPlace is the last place sent, across launches.
+    private var lastPlace: SyncPlace? {
+        lastPush?.place ?? UserDefaults.standard.data(forKey: Self.placeKey)
+            .flatMap { try? JSONDecoder().decode(SyncPlace.self, from: $0) }
+    }
+
+    // toldMayPost is the answer the last context carried.
+    private var toldMayPost: Bool?
+
     // session is the default session, nil where watches are not supported.
     private var session: WCSession? {
         WCSession.isSupported() ? WCSession.default : nil
@@ -59,13 +78,33 @@ final class WatchLink: NSObject, WCSessionDelegate {
     }
 
     // settingsEdited marks a settings change on the phone and sends it.
+    @MainActor
     func settingsEdited() {
         UserDefaults.standard.set(Date().timeIntervalSince1970, forKey: Self.changedAtKey)
         sendContext(shown: lastPush?.place)
     }
 
+    // permissionRead takes the system's answer about notifications, and sends it
+    // when the watch has another one. An answer that it may post waits for the
+    // first forecast of a launch, since the watch then counts on the phone.
+    @MainActor
+    func permissionRead(_ answer: Permission) {
+        mayPost = answer == .allowed
+        if mayPost != toldMayPost, mayPost == false || lastPush != nil { sendContext(shown: lastPlace) }
+    }
+
+    // warningsChecked tells the watch this phone has checked the warnings where
+    // it is and posted what they called for. Before the first forecast it waits
+    // for that to carry it.
+    @MainActor
+    func warningsChecked(lat: Double, lon: Double, now: Date = Date()) {
+        checked = WarningCheck(lat: lat, lon: lon, at: now)
+        if let place = lastPush?.place { sendContext(shown: place) }
+    }
+
     // designsEdited sends the complication designs after a change in the
     // builder.
+    @MainActor
     func designsEdited() {
         sendContext(shown: lastPush?.place)
     }
@@ -77,23 +116,27 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     // sendContext replaces the watch's view of the phone: settings, shown
     // place, saved places, and the latest forecast.
+    @MainActor
     func sendContext(shown: SyncPlace?) {
         guard ready, let session else { return }
-        let ctx = PhoneContext(settings: Self.settings(), shown: shown ?? lastPush?.place,
+        let ctx = PhoneContext(settings: Self.settings(), shown: shown ?? lastPlace,
                                places: Self.places(), sentAt: Date(), designs: DesignStore.saved(),
-                               warned: Array(Notifier.posted.suffix(WarningAlert.told)))
+                               warned: Array(Notifier.posted.suffix(WarningAlert.told)), mayPost: mayPost, checked: checked)
         var dict = WatchSync.pack(ctx, as: WatchSync.contextKey)
         if let lastPush { dict.merge(WatchSync.pack(lastPush, as: WatchSync.forecastKey)) { a, _ in a } }
-        try? session.updateApplicationContext(dict)
+        guard (try? session.updateApplicationContext(dict)) != nil else { return }
+        toldMayPost = ctx.mayPost
     }
 
     // phoneFetched sends a forecast the phone just fetched. The context always
     // carries it. It also goes as an urgent complication push when a Skua
     // complication is on the watch face and the budget rule allows it.
+    @MainActor
     func phoneFetched(_ fc: Forecast, place: SyncPlace, now: Date = Date()) {
         guard ready, let session else { return }
         let push = ForecastPush(forecast: WatchSync.trimmed(fc, now: now), place: place, fetchedAt: now)
         lastPush = push
+        UserDefaults.standard.set(try? JSONEncoder().encode(place), forKey: Self.placeKey)
         sendContext(shown: place)
         let d = UserDefaults.standard
         let rain = WatchSync.rainKey(fc, now: now)
@@ -112,6 +155,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
     // the place last pushed. It rides the latest forecast as the same fetch,
     // which the watch takes for the new read. A read for another place is
     // dropped.
+    @MainActor
     func extrasFetched(air: AirQuality?, lat: Double, lon: Double) {
         guard ready, let last = lastPush, air != nil,
               abs(last.place.lat - lat) < 0.02, abs(last.place.lon - lon) < 0.02 else { return }

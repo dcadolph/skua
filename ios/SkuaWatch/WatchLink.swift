@@ -34,6 +34,16 @@ enum WatchPrefs {
         set { SharedStore.defaults.set(newValue, forKey: warnedKey) }
     }
 
+    // unclaimedKey holds the ids of the warnings the phone has not been told of.
+    private static let unclaimedKey = "skua.watch.unclaimed"
+
+    // unclaimed are the ids of warnings the watch posted before it could tell
+    // the phone.
+    static var unclaimed: [String] {
+        get { SharedStore.defaults.stringArray(forKey: unclaimedKey) ?? [] }
+        set { SharedStore.defaults.set(newValue, forKey: unclaimedKey) }
+    }
+
     // context is the phone's last context, nil before the phone first sent one.
     static var context: PhoneContext? {
         get {
@@ -93,6 +103,11 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WCSession.default.activate()
     }
 
+    // isUp reports whether the link can carry word to the phone.
+    nonisolated static var isUp: Bool {
+        WCSession.isSupported() && WCSession.default.activationState == .activated
+    }
+
     // pending reports whether the phone has queued data not yet delivered,
     // which a background wake waits on.
     var pending: Bool {
@@ -112,17 +127,25 @@ final class WatchLink: NSObject, WCSessionDelegate {
             WatchSync.pack(RainClaim(start: plan.start, fire: plan.fire, by: "watch"), as: WatchSync.claimKey))
     }
 
-    // claim tells the phone the watch has posted official warnings.
-    func claim(_ warnings: [WeatherAlert]) {
-        guard WCSession.isSupported(), WCSession.default.activationState == .activated else { return }
-        WCSession.default.transferUserInfo(
-            WatchSync.pack(WarningClaim(ids: warnings.map(\.id)), as: WatchSync.warningKey))
+    // claim tells the phone the watch has posted official warnings. The ids wait
+    // when the link is not up yet, and go once it is.
+    func claim(_ ids: [String], up: Bool = WatchLink.isUp) {
+        let all = WarningAlert.remember(ids, in: WatchPrefs.unclaimed)
+        guard !all.isEmpty else { return }
+        guard up else {
+            WatchPrefs.unclaimed = all
+            return
+        }
+        WCSession.default.transferUserInfo(WatchSync.pack(WarningClaim(ids: all), as: WatchSync.warningKey))
+        WatchPrefs.unclaimed = []
     }
 
     // receive applies what the phone sent: its context, a forecast, or a
     // claim on a rain alert or on official warnings.
     func receive(_ dict: [String: Any]) {
+        var refused = false
         if let ctx = WatchSync.unpack(PhoneContext.self, from: dict, key: WatchSync.contextKey) {
+            let before = WatchPrefs.context
             WatchPrefs.context = ctx
             Self.heard(ctx.warned ?? [])
             let local = WatchPrefs.settings
@@ -133,16 +156,38 @@ final class WatchLink: NSObject, WCSessionDelegate {
             }
             if let designs = ctx.designs { Self.take(designs) }
             store?.objectWillChange.send()
+            refused = ctx.mayPost == false && before?.mayPost != false
+            if let peer = RainAlert.peer, !WatchSync.holds(peer, context: ctx) { RainAlert.forgetPeer() }
             if let store, store.placeless, ctx.shown != nil { Task { await store.refresh() } }
         }
         if let push = WatchSync.unpack(ForecastPush.self, from: dict, key: WatchSync.forecastKey) {
             Self.take(push, store: store)
         }
-        if let claim = WatchSync.unpack(RainClaim.self, from: dict, key: WatchSync.claimKey) {
+        // This follows the forecast, so it reads the one that came along.
+        if refused { Self.takeOver() }
+        if let claim = WatchSync.unpack(RainClaim.self, from: dict, key: WatchSync.claimKey),
+           WatchSync.holds(claim, context: WatchPrefs.context) {
             RainAlert.receive(claim)
         }
         if let claim = WatchSync.unpack(WarningClaim.self, from: dict, key: WatchSync.warningKey) {
             Self.heard(claim.ids)
+        }
+    }
+
+    // takeOver posts what the phone was trusted with, now that it may not post.
+    private static func takeOver() {
+        guard let cached = WatchCache.load() else { return }
+        WatchStore.checkWarnings(lat: cached.lat, lon: cached.lon, own: WatchStore.owns(cached))
+        alertNext(cached)
+    }
+
+    // alertNext runs the rain alert for a forecast after any still on its way,
+    // so the newest forecast has the last word.
+    private static func alertNext(_ stored: WatchCache.Stored) {
+        let earlier = alerting
+        alerting = Task {
+            await earlier?.value
+            await alert(stored)
         }
     }
 
@@ -176,7 +221,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
         store?.show(stored)
         WatchStore.checkWarnings(lat: stored.lat, lon: stored.lon, own: WatchStore.owns(stored))
-        alerting = Task { await alert(stored) }
+        alertNext(stored)
     }
 
     // alerting is the alert for a pushed forecast on its way out, which a
@@ -220,21 +265,24 @@ final class WatchLink: NSObject, WCSessionDelegate {
             held, enabled: allowed && WatchPrefs.settings.severeAlerts,
             defers: WatchSync.watchDefersWarnings(context: WatchPrefs.context, watchPlace: here, now: now),
             seen: WatchPrefs.warned, now: now)
-        guard !due.isEmpty else { return }
-        WatchPrefs.warned = WarningAlert.remember(due.map(\.id), in: WatchPrefs.warned)
-        for a in due {
-            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(
-                identifier: WarningAlert.watchRequest(a.id), content: WarningAlert.content(a, place: name), trigger: nil))
+        let posted = await WarningAlert.post(due) { a in
+            UNNotificationRequest(
+                identifier: WarningAlert.watchRequest(a.id), content: WarningAlert.content(a, place: name), trigger: nil)
         }
-        shared.claim(due)
+        guard !posted.isEmpty else { return }
+        WatchPrefs.warned = WarningAlert.remember(posted.map(\.id), in: WatchPrefs.warned)
+        shared.claim(posted.map(\.id))
     }
 
     // session activationDidCompleteWith picks up a context that arrived
-    // while the app was not running.
+    // while the app was not running, and sends the claims that waited.
     nonisolated func session(_ session: WCSession, activationDidCompleteWith state: WCSessionActivationState,
                              error: Error?) {
         let box = SendableDict(session.receivedApplicationContext)
-        Task { @MainActor in if !box.dict.isEmpty { self.receive(box.dict) } }
+        Task { @MainActor in
+            if !box.dict.isEmpty { self.receive(box.dict) }
+            self.claim([])
+        }
     }
 
     // session didReceiveApplicationContext applies the phone's latest state.

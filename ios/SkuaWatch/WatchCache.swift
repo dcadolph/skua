@@ -102,6 +102,12 @@ enum WatchCache {
         return stored
     }
 
+    // covers reports whether a cached forecast's warnings hold at a point, about
+    // two kilometers around its own.
+    static func covers(_ stored: Stored, _ lat: Double, _ lon: Double) -> Bool {
+        abs(stored.lat - lat) < 0.02 && abs(stored.lon - lon) < 0.02
+    }
+
     // age is how old a forecast's data is: the time since its observation.
     static func age(_ fc: Forecast, now: Date = Date()) -> TimeInterval {
         now.timeIntervalSince(fc.current.time)

@@ -101,20 +101,21 @@ enum RainAlert {
     }
 
     // decide is the rule for one fetch, pure so tests can check it. Off or no
-    // rain withdraws. A device that defers to the other withdraws. A rain the
-    // other device already claimed, a start within twenty minutes of its
-    // claim, withdraws, so the person is told once. A rain this device
+    // rain withdraws. A rain the other device already claimed, a start within
+    // twenty minutes of its claim, withdraws, so the person is told once. A
+    // device that defers to the other withdraws, except from a rain it has
+    // pending, which the other leaves to it by its claim. A rain this device
     // already alerted is kept. Anything else is scheduled.
     static func decide(plan: Plan?, enabled: Bool, defers: Bool, lastStart: Date?, lastFire: Date?,
                        peer: RainClaim?, now: Date) -> Decision {
-        guard enabled, let plan, !defers else { return .withdraw }
+        guard enabled, let plan else { return .withdraw }
         if let peer, abs(peer.start.timeIntervalSince(plan.start)) < sameRain,
            now.timeIntervalSince(peer.fire) < 2 * 3600 {
             return .withdraw
         }
-        if let lastFire, let lastStart, lastFire <= now, abs(plan.start.timeIntervalSince(lastStart)) < sameRain {
-            return .keep
-        }
+        let had = lastStart.map { abs(plan.start.timeIntervalSince($0)) < sameRain } ?? false
+        if defers { return had && lastFire.map { $0 > now } ?? false ? .keep : .withdraw }
+        if had, let lastFire, lastFire <= now { return .keep }
         return .schedule(plan)
     }
 
@@ -131,6 +132,9 @@ enum RainAlert {
             d.removeObject(forKey: fireKey)
         }
     }
+
+    // forgetPeer drops the other device's claim, for one that will not post it.
+    static func forgetPeer() { defaults.removeObject(forKey: peerKey) }
 
     #if DEBUG
     // forgetForCapture clears the alert record when a debug capture passes
@@ -163,7 +167,10 @@ enum RainAlert {
             lastStart: lastStart.map { Date(timeIntervalSince1970: $0) },
             lastFire: lastFire.map { Date(timeIntervalSince1970: $0) }, peer: peer, now: now)
         guard case .schedule(let plan) = decision else {
-            if decision == .withdraw { withdraw() }
+            if decision == .withdraw {
+                withdraw()
+                if let lastFire, lastFire > now.timeIntervalSince1970 { d.removeObject(forKey: fireKey) }
+            }
             return nil
         }
         let content = UNMutableNotificationContent()

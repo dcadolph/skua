@@ -156,6 +156,9 @@ final class WeatherStore: ObservableObject {
         guard isOn(place) else { return }
         history = month
         takeWarnings(warnings)
+        // The rest of the load can take a while, and the app can be put away.
+        await postWarnings()
+        guard isOn(place) else { return }
         await reloadVoice(level: level, next: next, notes: false)
         let (gotAir, gotRadar, gotTides) = (try? await aq, try? await rd, try? await td)
         guard isOn(place) else { return }
@@ -173,7 +176,7 @@ final class WeatherStore: ObservableObject {
         wildlife = SkuaClient.decodeWildlife(wildlifeJSON)
         await reloadNotes(level: level)
         guard isOn(place) else { return }
-        await postWarnings()
+        await postLightning()
     }
 
     // takeWarnings applies a check for warnings, nil when it failed. A failed
@@ -216,13 +219,25 @@ final class WeatherStore: ObservableObject {
         #endif
     }
 
-    // postWarnings notifies of the loaded severe alerts and storms, for the
-    // device's own location when that is known.
+    // postWarnings notifies of the loaded severe alerts, for the device's own
+    // location when that is known, and tells the watch once a good check of that
+    // location is done.
     private func postWarnings() async {
         guard isDeviceFix || !Notifier.knowsOwnPlace else { return }
-        let (warnings, storm, name) = (alerts, lightning, placeName)
-        await Notifier.notify(alerts: warnings, place: name)
-        await Notifier.notifyLightning(storm, place: name)
+        #if os(iOS)
+        let checked = isDeviceFix && !warningsUnchecked ? coordinate : nil
+        let posted = await Notifier.notify(alerts: alerts, place: placeName)
+        if posted, let checked { WatchLink.shared.warningsChecked(lat: checked.latitude, lon: checked.longitude) }
+        #else
+        await Notifier.notify(alerts: alerts, place: placeName)
+        #endif
+    }
+
+    // postLightning notifies of a storm close by, for the device's own location
+    // when that is known.
+    private func postLightning() async {
+        guard isDeviceFix || !Notifier.knowsOwnPlace else { return }
+        await Notifier.notifyLightning(lightning, place: placeName)
     }
 
     // postAlerts posts whatever the forecast on screen calls for, for someone
@@ -230,6 +245,7 @@ final class WeatherStore: ObservableObject {
     func postAlerts() async {
         if let forecast { await postRain(forecast) }
         await postWarnings()
+        await postLightning()
     }
 
     // warnedHere reports a severe warning on screen for the device's own

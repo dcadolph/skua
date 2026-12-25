@@ -29,6 +29,13 @@ enum WarningAlert {
         }
     }
 
+    // post hands warnings to the system, and returns the ones it took.
+    static func post(_ due: [WeatherAlert], as request: (WeatherAlert) -> UNNotificationRequest) async -> [WeatherAlert] {
+        var taken: [WeatherAlert] = []
+        for a in due where (try? await UNUserNotificationCenter.current().add(request(a))) != nil { taken.append(a) }
+        return taken
+    }
+
     // remember adds posted ids to the ones remembered, the newest last.
     static func remember(_ ids: [String], in seen: [String]) -> [String] {
         Array((seen.filter { !ids.contains($0) } + ids).suffix(kept))
