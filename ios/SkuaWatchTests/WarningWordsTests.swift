@@ -83,4 +83,24 @@ final class WarningWordsTests: XCTestCase {
         let stated = WarningClock(zone: west.zone, stated: true)
         XCTAssertEqual(plain(WarningWords.until(one[0], now: now, on: stated)), "Until 4:45 PM PST")
     }
+
+    // testAlertNote checks what Settings says about a phone that may not post,
+    // by the watch's own permission and Skua's switch.
+    func testAlertNote() {
+        func note(phone: Bool?, watch: Bool?, on: Bool = true) -> String? {
+            let s = SyncSettings(imperial: true, severeAlerts: on, rainAlerts: true, changedAt: now)
+            let c = PhoneContext(settings: s, shown: nil, places: [], sentAt: now, mayPost: phone)
+            return SettingsView.alertNote(c, settings: s, mayPost: watch, now: now)
+        }
+        let how = " You can turn them on in Skua's settings on your iPhone."
+        XCTAssertEqual(note(phone: false, watch: true),
+                       "Your iPhone can't post notifications for Skua, so the watch posts rain alerts and warnings itself." + how)
+        XCTAssertEqual(note(phone: false, watch: false),
+                       "Neither your iPhone nor your watch can post notifications for Skua, so no alerts will arrive." + how)
+        XCTAssertNil(note(phone: false, watch: nil))
+        XCTAssertNil(note(phone: false, watch: true, on: false))
+        XCTAssertNil(note(phone: false, watch: false, on: false))
+        XCTAssertEqual(note(phone: true, watch: true)?.hasPrefix("Your iPhone sends rain alerts"), true)
+        XCTAssertEqual(note(phone: nil, watch: true)?.hasPrefix("Your iPhone sends rain alerts"), true)
+    }
 }

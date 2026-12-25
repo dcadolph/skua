@@ -15,6 +15,8 @@ struct SettingsView: View {
     private let context = WatchPrefs.context
     // attribution is Apple's required WeatherKit credit, nil until loaded.
     @State private var attribution: WeatherAttribution?
+    // mayPost reports whether the watch may post notifications, nil until read.
+    @State private var mayPost: Bool?
 
     var body: some View {
         List {
@@ -61,7 +63,7 @@ struct SettingsView: View {
                 Text("Alerts")
             } footer: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(alertNote)
+                    if let note = Self.alertNote(context, settings: settings, mayPost: mayPost, now: Date()) { Text(note) }
                     Text("Warnings come from the National Weather Service and cover the United States.")
                     Text("With your iPhone away, warnings can arrive late. Don't rely on Skua alone in an emergency.")
                 }
@@ -82,6 +84,7 @@ struct SettingsView: View {
             }
         }
         .navigationTitle("Settings")
+        .task { mayPost = await Permission.alerts() == .allowed }
         .task { attribution = try? await WeatherKitProvider.attribution() }
         .onChange(of: choice) { _, new in
             WatchPrefs.choice = new
@@ -100,15 +103,20 @@ struct SettingsView: View {
     }
 
     // alertNote says which device posts rain alerts and warnings, and when the
-    // phone was last heard from.
-    private var alertNote: String {
+    // phone was last heard from. It is nil when the phone may not post and
+    // Skua's own switch is off, or the watch's permission is not read yet.
+    static func alertNote(_ context: PhoneContext?, settings: SyncSettings, mayPost: Bool?, now: Date) -> String? {
         guard let context else {
             return "The watch posts rain alerts and warnings itself until your iPhone opens Skua."
         }
         if context.mayPost == false {
-            return "Your iPhone isn't allowed to post notifications for Skua, so the watch posts rain alerts and warnings itself."
+            guard settings.severeAlerts, let mayPost else { return nil }
+            return (mayPost
+                ? "Your iPhone can't post notifications for Skua, so the watch posts rain alerts and warnings itself. "
+                : "Neither your iPhone nor your watch can post notifications for Skua, so no alerts will arrive. ")
+                + "You can turn them on in Skua's settings on your iPhone."
         }
-        let mins = max(0, Int(Date().timeIntervalSince(context.sentAt) / 60))
+        let mins = max(0, Int(now.timeIntervalSince(context.sentAt) / 60))
         let heard = mins < 1 ? "just now" : mins < 60 ? "\(mins) min ago" : "\(mins / 60) hr ago"
         return "Your iPhone sends rain alerts and warnings for where you are while its forecast is current. "
             + "The watch takes over when it is not. iPhone last heard from \(heard)."
