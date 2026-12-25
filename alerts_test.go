@@ -93,32 +93,76 @@ func TestNWSAlerts(t *testing.T) {
 	}
 }
 
-// TestNWSAlertsRecorded reads a recorded answer into the shared golden file,
+// TestNWSAlertsRecorded reads recorded answers into the shared golden files,
 // which the watch's own decoder is held to as well.
 func TestNWSAlertsRecorded(t *testing.T) {
 	t.Parallel()
-	body, err := os.ReadFile("testdata/nws_alerts.json")
-	if err != nil {
-		t.Fatalf("read answer: %v", err)
+	tests := []struct {
+		Answer string
+		Golden string
+	}{{ // Test 0: Every severity, with null ends and instructions.
+		Answer: "testdata/nws_alerts.json", Golden: "testdata/nws_alerts_core.json",
+	}, { // Test 1: Notices that are over, taken back, or not real, among ones that stand.
+		Answer: "testdata/nws_alerts_over.json", Golden: "testdata/nws_alerts_over_core.json",
+	}}
+	for testNum, test := range tests {
+		t.Run(fmt.Sprintf("test %d", testNum), func(t *testing.T) {
+			t.Parallel()
+			body, err := os.ReadFile(test.Answer)
+			if err != nil {
+				t.Fatalf("read answer: %v", err)
+			}
+			golden, err := os.ReadFile(test.Golden)
+			if err != nil {
+				t.Fatalf("read golden: %v", err)
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write(body)
+			}))
+			defer srv.Close()
+			got, err := NewNWSAlerts(WithAlertsBaseURL(srv.URL)).Alerts(context.Background(), Location{Lat: 40.8, Lon: -74.5})
+			if err != nil {
+				t.Fatalf("Alerts: %v", err)
+			}
+			out, err := json.MarshalIndent(got, "", "  ")
+			if err != nil {
+				t.Fatalf("marshal: %v", err)
+			}
+			if diff := cmp.Diff(string(golden), string(out)+"\n"); diff != "" {
+				t.Errorf("golden mismatch (-want +got):\n%s", diff)
+			}
+		})
 	}
-	golden, err := os.ReadFile("testdata/nws_alerts_core.json")
-	if err != nil {
-		t.Fatalf("read golden: %v", err)
+}
+
+// TestNotStanding covers each reason a notice is left out, and that a missing
+// or unknown value never is one.
+func TestNotStanding(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		Urgency     string
+		MessageType string
+		Status      string
+		WantResult  bool
+	}{
+		{Urgency: "Expected", MessageType: "Alert", Status: "Actual", WantResult: false}, // Test 0: An ordinary warning.
+		{WantResult: false}, // Test 1: Nothing stated.
+		{Urgency: "Soon", MessageType: "New", Status: "New", WantResult: false},     // Test 2: Unknown values.
+		{Urgency: "Past", MessageType: "Alert", Status: "Actual", WantResult: true}, // Test 3: Over.
+		{Urgency: "PAST", WantResult: true},                                         // Test 4: Any letter case.
+		{MessageType: "cancel", WantResult: true},                                   // Test 5: Taken back.
+		{Status: "Test", WantResult: true},                                          // Test 6: A test.
+		{Status: "exercise", WantResult: true},                                      // Test 7: An exercise.
+		{Status: "System", WantResult: true},                                        // Test 8: A system message.
+		{Status: "Draft", WantResult: true},                                         // Test 9: A draft.
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, _ = w.Write(body)
-	}))
-	defer srv.Close()
-	got, err := NewNWSAlerts(WithAlertsBaseURL(srv.URL)).Alerts(context.Background(), Location{Lat: 40.8, Lon: -74.5})
-	if err != nil {
-		t.Fatalf("Alerts: %v", err)
-	}
-	out, err := json.MarshalIndent(got, "", "  ")
-	if err != nil {
-		t.Fatalf("marshal: %v", err)
-	}
-	if diff := cmp.Diff(string(golden), string(out)+"\n"); diff != "" {
-		t.Errorf("golden mismatch (-want +got):\n%s", diff)
+	for testNum, test := range tests {
+		t.Run(fmt.Sprintf("test %d", testNum), func(t *testing.T) {
+			t.Parallel()
+			if got := notStanding(test.Urgency, test.MessageType, test.Status); got != test.WantResult {
+				t.Errorf("notStanding = %v, want %v", got, test.WantResult)
+			}
+		})
 	}
 }
 

@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -119,6 +121,10 @@ type nwsAlertsResponse struct {
 			Description string `json:"description"`
 			// Instruction is the recommended action.
 			Instruction string `json:"instruction"`
+			// MessageType says what the notice does, such as Update or Cancel.
+			MessageType string `json:"messageType"`
+			// Status says whether the notice is Actual or only a test or draft.
+			Status string `json:"status"`
 		} `json:"properties"`
 	} `json:"features"`
 }
@@ -156,11 +162,15 @@ func (o *NWSAlerts) Alerts(ctx context.Context, loc Location) (Alerts, error) {
 	return raw.normalize(), nil
 }
 
-// normalize converts the raw GeoJSON into Alerts sorted most severe first.
+// normalize converts the raw GeoJSON into Alerts sorted most severe first,
+// leaving out the notices that no longer stand or never did.
 func (r nwsAlertsResponse) normalize() Alerts {
 	out := Alerts{Alerts: make([]Alert, 0, len(r.Features))}
 	for _, f := range r.Features {
 		p := f.Properties
+		if notStanding(p.Urgency, p.MessageType, p.Status) {
+			continue
+		}
 		ends := parseAlertTime(p.Ends)
 		if ends.IsZero() {
 			ends = parseAlertTime(p.Expires)
@@ -181,6 +191,19 @@ func (r nwsAlertsResponse) normalize() Alerts {
 		return severityRank(out.Alerts[i].Severity) < severityRank(out.Alerts[j].Severity)
 	})
 	return out
+}
+
+// notStanding reports whether a notice is over, takes a warning back, or is not
+// a real one. The NWS keeps listing a replaced or canceled warning under its old
+// name and severity with its end still ahead, marked only by a Past urgency. A
+// missing or unknown value never drops a warning.
+func notStanding(urgency, messageType, status string) bool {
+	if strings.EqualFold(urgency, "Past") || strings.EqualFold(messageType, "Cancel") {
+		return true
+	}
+	return slices.ContainsFunc([]string{"Test", "Exercise", "System", "Draft"}, func(s string) bool {
+		return strings.EqualFold(status, s)
+	})
 }
 
 // severityRank orders NWS severity bands, most severe first.

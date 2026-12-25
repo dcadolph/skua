@@ -1,0 +1,206 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Freeze Watch",
+        "headline": "The Freeze Watch has been replaced. Please see the latest information from NWS Brownsville TX on this developing situation.",
+        "severity": "Severe",
+        "urgency": "Past",
+        "areaDesc": "Zapata; Jim Hogg; Brooks; Inland Kenedy",
+        "onset": "2026-12-25T03:00:00-06:00",
+        "ends": "2026-12-25T08:00:00-06:00",
+        "expires": "2026-12-24T13:16:26-06:00",
+        "description": "The Freeze Watch has been replaced. Please see the latest information from NWS Brownsville TX on this developing situation.",
+        "instruction": "Take steps now to protect tender plants and exposed people, pets, or\npipes from the cold.",
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Freeze Watch",
+        "headline": "The Freeze Watch has been cancelled.",
+        "severity": "Minor",
+        "urgency": "Past",
+        "areaDesc": "Coastal Kenedy",
+        "onset": "2026-12-25T03:00:00-06:00",
+        "ends": "2026-12-25T08:00:00-06:00",
+        "expires": "2026-12-24T13:16:26-06:00",
+        "description": "The Freeze Watch has been cancelled and is no longer in effect.",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Gale Warning",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "No Urgency",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "No Status",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Unknown Values",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Soon",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "New",
+        "status": "New"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Past Lowercase",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "past",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Cancel",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Cancel",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Test",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Test"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Exercise",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Exercise"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "System",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "System"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Draft",
+        "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Adak to Kiska Pacific Side",
+        "onset": "2026-12-24T05:00:00-09:00",
+        "ends": "2026-12-24T17:00:00-09:00",
+        "expires": "2026-12-24T16:30:00-09:00",
+        "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Draft"
+      }
+    }
+  ]
+}

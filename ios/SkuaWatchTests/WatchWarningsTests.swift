@@ -67,6 +67,20 @@ final class WatchWarningsTests: XCTestCase {
         XCTAssertTrue(got.contains { $0.instruction.isEmpty }, "a null instruction is empty")
     }
 
+    // testLeavesOutWhatIsOver holds the watch to the core's list for an answer
+    // with replaced, canceled, and test notices among warnings that stand, and
+    // checks an answer of only such notices is a good, empty one.
+    func testLeavesOutWhatIsOver() throws {
+        let got = try NationalWeatherService.read(try recorded("nws_alerts_over.json"), status: 200)
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .iso8601
+        let want = try d.decode(Alerts.self, from: try recorded("nws_alerts_over_core.json")).alerts
+        XCTAssertEqual(got.map(\.id), want.map(\.id))
+        XCTAssertEqual(got.map(\.event), ["Gale Warning", "No Urgency", "No Status", "Unknown Values"])
+        let over = #"{"features":[{"properties":{"event":"Storm Watch","severity":"Severe","urgency":"Past"}}]}"#
+        XCTAssertTrue(try NationalWeatherService.read(Data(over.utf8), status: 200).isEmpty)
+    }
+
     // testReadsTheEdges covers an empty list, a place not covered, an answer
     // that says nothing, and times that are missing or malformed.
     func testReadsTheEdges() throws {

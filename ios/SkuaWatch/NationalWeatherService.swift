@@ -30,6 +30,9 @@ enum NationalWeatherService {
             let ends: String?
             let expires: String?
             let instruction: String?
+            let urgency: String?
+            let messageType: String?
+            let status: String?
         }
 
         let features: [Feature]
@@ -61,15 +64,24 @@ enum NationalWeatherService {
     }
 
     // read turns an answer into warnings, most severe first and otherwise in
-    // the service's order. A 400 is a place the service does not cover, which
+    // the service's order, without the notices that no longer stand. A 400 is a place the service does not cover, which
     // has none. Any other status but 200, or a body that does not decode, throws.
     static func read(_ data: Data, status: Int) throws -> [WeatherAlert] {
         if status == 400 { return [] }
         guard status == 200 else { throw Trouble(status: status) }
-        let all = try JSONDecoder().decode(Answer.self, from: data).features.map { warning($0.properties) }
+        let all = try JSONDecoder().decode(Answer.self, from: data).features.map(\.properties)
+            .filter { !notStanding($0) }.map(warning)
         return all.enumerated()
             .sorted { (rank($0.element.severity), $0.offset) < (rank($1.element.severity), $1.offset) }
             .map(\.element)
+    }
+
+    // notStanding reports whether a notice is over, takes a warning back, or is
+    // not a real one, by the core's own rule. A missing or unknown value never
+    // drops a warning.
+    private static func notStanding(_ p: Answer.Properties) -> Bool {
+        p.urgency?.lowercased() == "past" || p.messageType?.lowercased() == "cancel"
+            || ["test", "exercise", "system", "draft"].contains(p.status?.lowercased() ?? "")
     }
 
     // warning builds the app's warning from the service's fields. The end

@@ -1,0 +1,48 @@
+{
+  "alerts": [
+    {
+      "event": "Gale Warning",
+      "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "area": "Adak to Kiska Pacific Side",
+      "onset": "2026-12-24T14:00:00Z",
+      "ends": "2026-12-25T02:00:00Z",
+      "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+      "instruction": ""
+    },
+    {
+      "event": "No Urgency",
+      "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+      "severity": "Moderate",
+      "urgency": "",
+      "area": "Adak to Kiska Pacific Side",
+      "onset": "2026-12-24T14:00:00Z",
+      "ends": "2026-12-25T02:00:00Z",
+      "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+      "instruction": ""
+    },
+    {
+      "event": "No Status",
+      "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "area": "Adak to Kiska Pacific Side",
+      "onset": "2026-12-24T14:00:00Z",
+      "ends": "2026-12-25T02:00:00Z",
+      "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+      "instruction": ""
+    },
+    {
+      "event": "Unknown Values",
+      "headline": "Gale Warning issued December 24 at 3:44AM AKST until December 24 at 5:00PM AKST by NWS Anchorage AK",
+      "severity": "Moderate",
+      "urgency": "Soon",
+      "area": "Adak to Kiska Pacific Side",
+      "onset": "2026-12-24T14:00:00Z",
+      "ends": "2026-12-25T02:00:00Z",
+      "description": "Coastal Waters Forecast for Southwest Alaska+Bristol Bay+The",
+      "instruction": ""
+    }
+  ]
+}
