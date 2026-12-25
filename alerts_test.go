@@ -198,6 +198,35 @@ func TestNWSAlertsErrors(t *testing.T) {
 	}
 }
 
+// TestNWSAlertsNoList checks an answer without a list of warnings is a failed
+// check, and one with an empty list is an all clear.
+func TestNWSAlertsNoList(t *testing.T) {
+	t.Parallel()
+	tests := []struct {
+		In   string
+		Want error
+	}{{ // Test 0: An answer that says nothing.
+		In: `{}`, Want: ErrProvider,
+	}, { // Test 1: A null list.
+		In: `{"features":null}`, Want: ErrProvider,
+	}, { // Test 2: No warnings.
+		In: `{"features":[]}`, Want: nil,
+	}}
+	for testNum, test := range tests {
+		t.Run(fmt.Sprintf("test %d", testNum), func(t *testing.T) {
+			t.Parallel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				_, _ = w.Write([]byte(test.In))
+			}))
+			defer srv.Close()
+			_, err := NewNWSAlerts(WithAlertsBaseURL(srv.URL)).Alerts(context.Background(), Location{Lat: 1, Lon: 1})
+			if !errors.Is(err, test.Want) {
+				t.Errorf("want %v, got %v", test.Want, err)
+			}
+		})
+	}
+}
+
 // TestSeverityRank checks the severity ordering.
 func TestSeverityRank(t *testing.T) {
 	t.Parallel()

@@ -159,6 +159,10 @@ func (o *NWSAlerts) Alerts(ctx context.Context, loc Location) (Alerts, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&raw); err != nil {
 		return Alerts{}, fmt.Errorf("%w: decode: %w", ErrProvider, err)
 	}
+	// An answer with no list says nothing, which is not an all clear.
+	if raw.Features == nil {
+		return Alerts{}, fmt.Errorf("%w: no features in the answer", ErrProvider)
+	}
 	return raw.normalize(), nil
 }
 
