@@ -66,6 +66,13 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             let designs = FileManager.default.temporaryDirectory.appendingPathComponent("skua-watch-designs.json")
             if let data = try? Data(contentsOf: designs) { WatchLink.take(DesignStore.decode(data)) }
             show(fixture)
+            // A capture's warnings file stands in for the Weather Service, and
+            // -SkuaWatchUnchecked for a check that failed.
+            let answer = FileManager.default.temporaryDirectory.appendingPathComponent("skua-watch-warnings.json")
+            let warnings = (try? Data(contentsOf: answer)).flatMap { try? NationalWeatherService.read($0, status: 200) }
+            WatchWarnings.shared.replay(
+                warnings ?? [], failed: UserDefaults.standard.bool(forKey: "SkuaWatchUnchecked"),
+                lat: fixture.lat, lon: fixture.lon)
             WidgetCenter.shared.reloadAllTimelines()
             // -SkuaWatchAlert runs the real rain alert on the recording.
             if UserDefaults.standard.bool(forKey: "SkuaWatchAlert") {
@@ -185,6 +192,16 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         return UserDefaults.standard.integer(forKey: "SkuaWatchPage")
         #else
         return 0
+        #endif
+    }
+
+    // startPath is what a debug capture opens over the pages, from
+    // -SkuaWatchPath, and nothing otherwise.
+    static var startPath: [String] {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "SkuaWatchPath").map { [$0] } ?? []
+        #else
+        return []
         #endif
     }
 

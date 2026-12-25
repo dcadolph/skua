@@ -119,6 +119,14 @@ final class WatchWarnings: ObservableObject {
         refreshStanding()
     }
 
+    #if DEBUG
+    // replay puts a capture's warnings on screen in place of a check.
+    func replay(_ alerts: [WeatherAlert], failed: Bool, lat: Double, lon: Double) {
+        kept = Kept(lat: lat, lon: lon, alerts: alerts, gotAt: Date(), askedAt: Date(), failed: failed)
+        refreshStanding()
+    }
+    #endif
+
     // refreshStanding works out what the place shown has standing, and waits
     // for the next warning to end. A place that no check covers says so once
     // nothing is on its way for it.

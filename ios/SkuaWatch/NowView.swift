@@ -2,21 +2,64 @@ import Charts
 import SwiftUI
 
 // NowPage is the watch app's first screen: the temperature, the sky, the day's
-// high and low, Bonxie dressed for the hour, the next-hour rain sentence when
-// rain is near, the air quality the iPhone sent, and how old the data is.
+// high and low, Bonxie dressed for the hour, the worst official warning, the
+// next-hour rain sentence when rain is near, the air quality the iPhone sent,
+// and how old the data is. When a warning or a failed check leaves it short of
+// height it gives things up by Cut, and never the temperature or the warning.
 struct NowPage: View {
     // fc is the forecast on screen.
     let fc: Forecast
     // place is the forecast place's name, empty when unknown.
     let place: String
+    // warnings are the standing official warnings, most severe first.
+    var warnings: [WeatherAlert] = []
+    // unchecked reports that the last check for warnings failed.
+    var unchecked = false
 
     var body: some View {
+        Group {
+            if warnings.isEmpty, !unchecked {
+                page(.nothing)
+            } else {
+                ViewThatFits(in: .vertical) {
+                    page(.nothing)
+                    page(.bonxie)
+                    page(.air)
+                    page(.size)
+                    page(.rain)
+                    page(.age)
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .navigationTitle(place.isEmpty ? "Skua" : place)
+        .containerBackground(Theme.rain.opacity(0.18).gradient, for: .tabView)
+    }
+
+    // Cut is how much the page gives up to fit, each step on top of the last.
+    private enum Cut: Int {
+        case nothing
+        // bonxie drops the picture.
+        case bonxie
+        // air drops the air quality.
+        case air
+        // size draws the temperature smaller.
+        case size
+        // rain drops the rain line, which has its own page while rain is near.
+        case rain
+        // age drops the age of the data.
+        case age
+    }
+
+    // page lays the screen out with everything up to cut given up.
+    private func page(_ cut: Cut) -> some View {
+        func keeps(_ step: Cut) -> Bool { cut.rawValue < step.rawValue }
         let c = fc.current
-        VStack(alignment: .leading, spacing: 2) {
+        return VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .top, spacing: 4) {
                 VStack(alignment: .leading, spacing: 0) {
                     Text("\(f(c.tempC))°")
-                        .font(.system(size: 50, weight: .light, design: .rounded))
+                        .font(.system(size: keeps(.size) ? 50 : 36, weight: .light, design: .rounded))
                         .foregroundStyle(tempColor(c.tempC))
                         .minimumScaleFactor(0.7)
                     Label(c.condition, systemImage: conditionSymbol(c.condition, night: !c.isDay))
@@ -30,7 +73,7 @@ struct NowPage: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let art = BonxieArt.asset(for: c) {
+                if keeps(.bonxie), let art = BonxieArt.asset(for: c) {
                     Image(art)
                         .resizable()
                         .scaledToFit()
@@ -39,19 +82,22 @@ struct NowPage: View {
                         .accessibilityLabel("Bonxie dressed for the weather")
                 }
             }
-            if let rain = rainLine {
+            if !warnings.isEmpty {
+                NavigationLink(value: WatchRoot.warningsPath) { WarningLine(alerts: warnings) }
+                    .buttonStyle(.plain)
+            }
+            if keeps(.rain), let rain = rainLine {
                 Label(rain, systemImage: "umbrella.fill")
                     .font(.footnote)
                     .foregroundStyle(Theme.rain)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
-            AirLine(fc: fc, now: Date())
-            AgeLine(fc: fc)
+            if keeps(.air) { AirLine(fc: fc, now: Date()) }
+            if unchecked { UncheckedLine() }
+            if keeps(.age) { AgeLine(fc: fc) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .navigationTitle(place.isEmpty ? "Skua" : place)
-        .containerBackground(Theme.rain.opacity(0.18).gradient, for: .tabView)
     }
 
     // rainLine is the next-hour sentence, shown only when the nowcast has rain

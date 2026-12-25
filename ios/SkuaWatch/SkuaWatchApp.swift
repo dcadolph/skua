@@ -53,11 +53,18 @@ extension SkuaWatchApp {
 // the next 24 hours, and ten days. A tap on a complication opens the page its
 // link names, over anything pushed on top.
 struct WatchRoot: View {
+    // settingsPath is the settings screen's place in the path.
+    static let settingsPath = "settings"
+    // warningsPath is the Warnings page's place in the path.
+    static let warningsPath = "warnings"
+
     @EnvironmentObject private var store: WatchStore
+    // warnings are the official warnings for the place shown.
+    @ObservedObject private var warnings = WatchWarnings.shared
     // page is the page on screen: 0 Now, 1 Rain, 2 Hours, 3 Ten days.
     @State private var page = WatchStore.startPage
     // path is what is pushed over the pages, emptied when a link opens.
-    @State private var path: [String] = []
+    @State private var path = WatchStore.startPath
     // pending is a link that came before the first forecast, opened once it lands.
     @State private var pending = WatchStore.startLink
 
@@ -73,10 +80,10 @@ struct WatchRoot: View {
                 #endif
             } else if let fc = store.forecast {
                 TabView(selection: $page) {
-                    NowPage(fc: fc, place: store.place)
+                    NowPage(fc: fc, place: store.place, warnings: warnings.standing, unchecked: warnings.unchecked)
                         .toolbar {
                             ToolbarItem(placement: .topBarLeading) {
-                                NavigationLink(value: "settings") {
+                                NavigationLink(value: Self.settingsPath) {
                                     Image(systemName: "gearshape")
                                 }
                                 .accessibilityLabel("Settings")
@@ -90,7 +97,9 @@ struct WatchRoot: View {
                     DaysPage(fc: fc).tag(3)
                 }
                 .tabViewStyle(.verticalPage)
-                .navigationDestination(for: String.self) { _ in SettingsView() }
+                .navigationDestination(for: String.self) { to in
+                    if to == Self.warningsPath { WarningsPage(warnings: warnings) } else { SettingsView() }
+                }
                 .onAppear { openPending(fc) }
                 .onChange(of: store.refreshed) { _, done in if done { openPending(fc) } }
             } else if store.placeless {

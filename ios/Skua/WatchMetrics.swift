@@ -728,6 +728,15 @@ enum AirReads {
     }
 }
 
+// severityColor maps a warning's NWS severity to the shared color language.
+func severityColor(_ severity: String) -> Color {
+    switch severity {
+    case "Extreme", "Severe": return Theme.warn
+    case "Moderate": return Theme.amber
+    default: return Theme.muted
+    }
+}
+
 // airColor maps a US AQI value to its standard category color.
 func airColor(_ aqi: Int) -> Color {
     switch aqi {

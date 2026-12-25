@@ -733,6 +733,7 @@ struct AlertsCard: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(a.event)
                             .typeFont(.headline)
+                            .multilineTextAlignment(.leading)
                             .foregroundStyle(severityColor(a.severity))
                         Text(a.area)
                             .typeFont(.caption)
@@ -741,15 +742,6 @@ struct AlertsCard: View {
                 }
                 .tint(Theme.muted)
             }
-        }
-    }
-
-    // severityColor maps NWS severity to the shared color language.
-    private func severityColor(_ s: String) -> Color {
-        switch s {
-        case "Extreme", "Severe": return Theme.warn
-        case "Moderate": return Theme.amber
-        default: return Theme.muted
         }
     }
 }
