@@ -181,6 +181,77 @@ struct CardView: View {
     }
 }
 
+#if os(iOS)
+// HeroFit decides whether the hero's row has room for the temperature beside the
+// conditions. It goes by the widest of every hour the scrubber can reach, so the
+// layout holds still under the finger.
+struct HeroFit {
+    // leastScale is the smallest the temperature may shrink to in the row.
+    static let leastScale: CGFloat = 0.7
+    // gaps is the row's own space: 8 points after the symbol, then 12 on each
+    // side of a spacer at least 8 wide.
+    static let gaps: CGFloat = 40
+
+    // conditions is every sky's name the hero can show.
+    let conditions: Set<String>
+    // temps is every temperature it can show, as written.
+    let temps: Set<String>
+    // feels is the line that says how it feels.
+    let feels: String
+    // highLow is the day's high and low run together, nil without a day.
+    let highLow: String?
+    // wind is the wind's line.
+    let wind: String
+    // symbols is every sky's symbol the hero can show.
+    let symbols: Set<String>
+
+    init(_ fc: Forecast) {
+        let shown = [fc.readout(scrub: nil)] + fc.upcomingHours().map { fc.readout(scrub: $0) }
+        conditions = Set(shown.map(\.condition))
+        temps = Set(shown.map { "\(f($0.temp))°" })
+        symbols = Set(shown.map { conditionSymbol($0.condition, night: $0.night) })
+        feels = "Feels \(f(fc.current.apparentTempC))°"
+        highLow = fc.daily.first.map { "\(f($0.highC))°\(f($0.lowC))°" }
+        wind = "Wind \(mph(fc.current.windKph)) \(unitSpeed())"
+    }
+
+    // longest is the widest condition, which holds the lines' height while the
+    // hour changes.
+    var longest: String { conditions.max { $0.count < $1.count } ?? "" }
+
+    // needed is the width the row takes with the temperature at its smallest.
+    func needed(at textSize: DynamicTypeSize) -> CGFloat {
+        let traits = UITraitCollection(preferredContentSizeCategory: UIContentSizeCategory(textSize))
+        func points(_ style: UIFont.TextStyle) -> CGFloat {
+            UIFont.preferredFont(forTextStyle: style, compatibleWith: traits).pointSize
+        }
+        func width(_ s: String, _ font: UIFont) -> CGFloat {
+            ceil((s as NSString).size(withAttributes: [.font: font]).width)
+        }
+        let big = UIFont.systemFont(ofSize: 80, weight: .semibold)
+        let serif = big.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 80) } ?? big
+        let title = UIFont.systemFont(ofSize: points(.subheadline), weight: .bold)
+        let small = UIFont.systemFont(ofSize: points(.footnote))
+        let bold = UIFont.systemFont(ofSize: points(.footnote), weight: .bold)
+
+        let mark = symbols.compactMap {
+            UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 34))?.size.width
+        }.max() ?? 0
+        let temp = temps.map { width($0, serif) }.max() ?? 0
+        var lines = conditions.map { width($0, title) } + [width(feels, small), width(wind, small)]
+        // The high and low stand 6 points apart.
+        if let highLow { lines.append(width(highLow, bold) + 6) }
+        return ceil(mark) + ceil(temp * Self.leastScale) + Self.gaps + (lines.max() ?? 0)
+    }
+
+    // under reports whether the conditions go under the temperature, in a hero
+    // width points wide inside its margins.
+    func under(width: CGFloat, at textSize: DynamicTypeSize) -> Bool {
+        !textSize.isAccessibilitySize && needed(at: textSize) > width
+    }
+}
+#endif
+
 // HeroReadout is the white readout laid over the sky scene: temperature,
 // conditions, and Bonxie's line. scale grows it for a wide desktop window.
 struct HeroReadout: View {
@@ -190,12 +261,21 @@ struct HeroReadout: View {
     // scrubbing reports whether the readout shows a scrubbed hour.
     let scrubbing: Bool
     var scale: CGFloat = 1
+    // longest is the longest condition the hero can show, set when the
+    // conditions go under the temperature, and nil when they fit beside it.
+    var longest: String?
     @Environment(\.dynamicTypeSize) private var textSize
     // grown is the temperature's size at the reader's text size, before its cap.
     @ScaledMetric(relativeTo: .largeTitle) private var grown: CGFloat = 80
 
     var body: some View {
-        if textSize.isAccessibilitySize { column } else { sideBySide }
+        if textSize.isAccessibilitySize {
+            column
+        } else if let longest {
+            stacked(longest)
+        } else {
+            sideBySide
+        }
     }
 
     // column is the readout at the accessibility text sizes: everything in one
@@ -248,55 +328,92 @@ struct HeroReadout: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
+    // stacked is the readout where a row would cut the temperature: the
+    // conditions under it, on the left. What scrubbing hides keeps its room, so
+    // the card holds its height under the finger.
+    private func stacked(_ longest: String) -> some View {
+        VStack(alignment: .leading, spacing: 8 * scale) {
+            VStack(alignment: .leading, spacing: -6 * scale) {
+                hourLabel.opacity(scrubbing ? 1 : 0)
+                temperature
+            }
+            ZStack(alignment: .topLeading) {
+                conditions(alignment: .leading, title: longest).hidden().accessibilityHidden(true)
+                conditions(alignment: .leading, title: readout.condition)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            if let line = store.voice?.line {
+                HStack(alignment: .top, spacing: 12 * scale) {
+                    portrait
+                    words(line)
+                }
+                .padding(.top, 6)
+                .opacity(scrubbing ? 0 : 1)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    // hourLabel names the scrubbed hour.
+    private var hourLabel: some View {
+        Text(readout.label)
+            .font(.system(size: 12 * scale, weight: .bold))
+            .foregroundStyle(.white)
+            .padding(.bottom, 4)
+    }
+
+    // temperature is the sky's symbol and the big number.
+    private var temperature: some View {
+        HStack(alignment: .center, spacing: 8 * scale) {
+            Image(systemName: conditionSymbol(readout.condition, night: readout.night))
+                .font(.system(size: 34 * scale))
+                .symbolRenderingMode(.multicolor)
+            Text("\(f(readout.temp))°")
+                .font(.system(size: 80 * scale, weight: .semibold, design: .serif))
+                .foregroundStyle(.white)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .contentTransition(scrubbing ? .identity : .numericText())
+                .animation(scrubbing ? nil : .snappy(duration: 0.2), value: f(readout.temp))
+        }
+        .shadow(color: .black.opacity(0.3), radius: 8, y: 2)
+    }
+
+    // conditions is the sky's name over how it feels, the high and low, and the wind.
+    private func conditions(alignment: HorizontalAlignment, title: String) -> some View {
+        VStack(alignment: alignment, spacing: 3 * scale) {
+            Text(title)
+                .font(scale == 1 ? .subheadline.weight(.bold) : .system(size: 15 * scale, weight: .bold))
+                .foregroundStyle(.white)
+            Text("Feels \(f(forecast.current.apparentTempC))°")
+                .foregroundStyle(.white.opacity(0.85))
+            if let today = forecast.daily.first {
+                HStack(spacing: 6) {
+                    Text("\(f(today.highC))°")
+                    Text("\(f(today.lowC))°")
+                }
+                .foregroundStyle(.white)
+                .fontWeight(.bold)
+            }
+            unitText("Wind \(mph(forecast.current.windKph)) \(unitSpeed())")
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .font(scale == 1 ? .footnote : .system(size: 13 * scale))
+        .shadow(color: .black.opacity(0.35), radius: 4)
+    }
+
     // sideBySide is the readout at every other text size.
     private var sideBySide: some View {
-        let d = readout
-        let fc = forecast
-        return VStack(alignment: .leading, spacing: 8 * scale) {
+        VStack(alignment: .leading, spacing: 8 * scale) {
             HStack(alignment: .top, spacing: 12 * scale) {
                 VStack(alignment: .leading, spacing: -6 * scale) {
-                    if scrubbing {
-                        Text(d.label)
-                            .font(.system(size: 12 * scale, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.bottom, 4)
-                    }
-                    HStack(alignment: .center, spacing: 8 * scale) {
-                        Image(systemName: conditionSymbol(d.condition, night: d.night))
-                            .font(.system(size: 34 * scale))
-                            .symbolRenderingMode(.multicolor)
-                        Text("\(f(d.temp))°")
-                            .font(.system(size: 80 * scale, weight: .semibold, design: .serif))
-                            .foregroundStyle(.white)
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.7)
-                            .contentTransition(scrubbing ? .identity : .numericText())
-                            .animation(scrubbing ? nil : .snappy(duration: 0.2), value: f(d.temp))
-                    }
-                    .shadow(color: .black.opacity(0.3), radius: 8, y: 2)
+                    if scrubbing { hourLabel }
+                    temperature
                 }
                 Spacer()
-                VStack(alignment: .trailing, spacing: 3 * scale) {
-                    Text(d.condition)
-                        .font(scale == 1 ? .subheadline.weight(.bold) : .system(size: 15 * scale, weight: .bold))
-                        .foregroundStyle(.white)
-                    Text("Feels \(f(fc.current.apparentTempC))°")
-                        .foregroundStyle(.white.opacity(0.85))
-                    if let today = fc.daily.first {
-                        HStack(spacing: 6) {
-                            Text("\(f(today.highC))°")
-                            Text("\(f(today.lowC))°")
-                        }
-                        .foregroundStyle(.white)
-                        .fontWeight(.bold)
-                    }
-                    unitText("Wind \(mph(fc.current.windKph)) \(unitSpeed())")
-                        .foregroundStyle(.white.opacity(0.85))
-                }
-                .font(scale == 1 ? .footnote : .system(size: 13 * scale))
-                .shadow(color: .black.opacity(0.35), radius: 4)
-                // On a narrow phone the temperature shrinks before these words are cut.
-                .layoutPriority(1)
+                conditions(alignment: .trailing, title: readout.condition)
+                    // On a narrow phone the temperature shrinks before these words are cut.
+                    .layoutPriority(1)
             }
 
             Spacer(minLength: 8)

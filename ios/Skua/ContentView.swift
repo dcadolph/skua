@@ -505,18 +505,21 @@ struct ContentView: View {
     // hero is the vivid weather scene with the temperature readout and the time
     // scrubber: drag across it to travel through the day, and the sky follows.
     private var hero: some View {
-        ZStack(alignment: .top) {
+        // The scene's inner margin is 16 points a side.
+        let fit = store.forecast.map(HeroFit.init)
+        let under = fit?.under(width: heroWidth - 32, at: textSize) ?? false
+        return ZStack(alignment: .top) {
             Color.clear
             if let fc = store.forecast {
                 HeroReadout(
                     readout: fc.readout(scrub: scrub), forecast: fc, store: store,
-                    scrubbing: scrub != nil
+                    scrubbing: scrub != nil, longest: under ? fit?.longest : nil
                 )
                 .padding(16)
             }
         }
-        // At the accessibility text sizes the card grows to hold its words.
-        .frame(minHeight: 280, maxHeight: textSize.isAccessibilitySize ? nil : 280)
+        // The card grows to hold its words where they stand in one column.
+        .frame(minHeight: 280, maxHeight: textSize.isAccessibilitySize || under ? nil : 280)
         .background {
             HeroScene(
                 scene: skyScene, dayFraction: dayFraction,
