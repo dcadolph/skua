@@ -68,11 +68,11 @@ struct MacForecastView: View {
                         .background(alignment: .bottom) {
                             SkyBand(scene: skyScene, bleed: (geo.size.width - width) / 2, gap: 18)
                         }
+                        AlertsSection(alerts: store.alerts, unchecked: store.warningsUnchecked)
+                        if store.warnedHere {
+                            AlertsAsk().frame(maxWidth: Self.askWidth)
+                        }
                         if let fc = store.forecast {
-                            AlertsSection(alerts: store.alerts, unchecked: store.warningsUnchecked)
-                            if store.warnedHere {
-                                AlertsAsk().frame(maxWidth: Self.askWidth)
-                            }
                             let table = width >= Self.gridWidth
                             if table {
                                 dashboard(fc, zone: .today)
