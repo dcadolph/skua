@@ -26,6 +26,7 @@ struct SkuaWatchApp: App {
         }
         .backgroundTask(.appRefresh(WatchStore.refreshID)) {
             await store.refresh(force: true)
+            await WatchWarnings.shared.asking?.value
         }
         .backgroundTask(.watchConnectivity) {
             await Self.drainPhone()
@@ -44,6 +45,7 @@ extension SkuaWatchApp {
             try? await Task.sleep(for: .seconds(1))
         }
         await WatchLink.alerting?.value
+        await WatchWarnings.shared.asking?.value
     }
 }
 
@@ -101,7 +103,7 @@ struct WatchRoot: View {
                         .font(.title2)
                         .foregroundStyle(Theme.muted)
                     Text("No weather yet.")
-                    Button("Try again") { Task { await store.refresh(force: true) } }
+                    Button("Try again") { Task { await store.refresh(force: true, byHand: true) } }
                 }
             } else {
                 ProgressView()

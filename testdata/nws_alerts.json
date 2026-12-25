@@ -1,0 +1,107 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Flood Warning",
+        "headline": "Flood Warning issued December 24 at 8:40PM EST until December 25 at 7:00AM EST by NWS Mount Holly NJ",
+        "severity": "Severe",
+        "urgency": "Immediate",
+        "areaDesc": "Morris, NJ",
+        "onset": "2026-12-24T20:40:00-05:00",
+        "ends": "2026-12-25T07:00:00-05:00",
+        "expires": "2026-12-25T07:00:00-05:00",
+        "description": "...The Flood Warning continues for the following rivers in New",
+        "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nBe especially cautious at night when it is harder to recognize the\ndangers of flooding.\n\nAdditional information is available at www.weather.gov/phi.\n\nThe next statement will be issued Friday morning by 700 AM EST.",
+        "messageType": "Update",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Special Weather Statement",
+        "headline": "Special Weather Statement issued December 24 at 8:37PM EST by NWS Louisville KY",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Bullitt; Jefferson; Oldham; Henry; Shelby; Spencer",
+        "onset": "2026-12-24T20:37:00-05:00",
+        "ends": null,
+        "expires": "2026-12-24T21:00:00-05:00",
+        "description": "At 837 PM EST, Broadcast media reported snow showers along a line",
+        "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.\n\nConditions can deteriorate rapidly in winter weather situations. Be\nprepared for snow covered roads. Slow down and allow extra time when\ntraveling.",
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Special Weather Statement",
+        "headline": "Special Weather Statement issued December 24 at 8:34PM EST by NWS Mount Holly NJ",
+        "severity": "Moderate",
+        "urgency": "Expected",
+        "areaDesc": "Carbon; Monroe",
+        "onset": "2026-12-24T20:34:00-05:00",
+        "ends": null,
+        "expires": "2026-12-25T07:00:00-05:00",
+        "description": "There is potential for slippery roads developing overnight into",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Blizzard Warning",
+        "headline": "Blizzard Warning issued December 24 at 3:52PM AKST until December 25 at 3:00AM AKST by NWS Fairbanks AK",
+        "severity": "Extreme",
+        "urgency": "Expected",
+        "areaDesc": "Shishmaref; Bering Strait Coast",
+        "onset": "2026-12-24T15:52:00-09:00",
+        "ends": "2026-12-25T03:00:00-09:00",
+        "expires": "2026-12-25T03:00:00-09:00",
+        "description": "* WHAT...Blizzard conditions. Additional snow accumulations of one",
+        "instruction": "Travel should be restricted to emergencies only. If you must travel,\nhave a winter survival kit with you. If you get stranded, stay with\nyour vehicle. Visit 511.alaska.gov or call 5 1 1 for the latest road\nconditions.",
+        "messageType": "Update",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Heavy Freezing Spray Warning",
+        "headline": "Heavy Freezing Spray Warning issued December 24 at 3:49PM AKST until December 25 at 5:00PM AKST by NWS Fairbanks AK",
+        "severity": "Severe",
+        "urgency": "Expected",
+        "areaDesc": "Southwest of Saint Lawrence Island from 15 to 100 NM",
+        "onset": "2026-12-24T15:00:00-09:00",
+        "ends": "2026-12-25T17:00:00-09:00",
+        "expires": "2026-12-25T06:00:00-09:00",
+        "description": "Northwestern Alaska Coastal Waters out 100 NM",
+        "instruction": null,
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "event": "Air Quality Alert",
+        "headline": "Air Quality Alert issued December 24 at 12:53PM PST by NWS Los Angeles/Oxnard CA",
+        "severity": "Unknown",
+        "urgency": "Unknown",
+        "areaDesc": "Calabasas and Agoura Hills; Catalina and Santa Barbara Islands; Eastern San Fernando Valley; Eastern Santa Monica Mountains Recreational Area; Los Angeles County Beaches; Los Angeles County Inland Coast including Downtown Los Angeles; Los Angeles County San Gabriel Valley; Malibu Coast; Palos Verdes Hills; Santa Clarita Valley; Santa Susana Mountains; Western San Fernando Valley; Western Santa Monica Mountains Recreational Area",
+        "onset": "2026-12-24T12:53:00-08:00",
+        "ends": null,
+        "expires": "2026-12-26T00:00:00-08:00",
+        "description": "* WHAT...The South Coast AQMD has extended a mandatory wood-burning",
+        "instruction": "To protect your health, check current and forecasted air quality\nlevels at www.aqmd.gov or download the mobile app at\nwww.aqmd.gov/mobileapp. When air quality is poor in your area,\nlimited extended or intense outdoor activity and remain inside with\nwindows and doors closed. Run your air conditioner and/or an air\npurifier and avoid using devices that bring in outside air like a\nswamp cooler or whole house fan if you have other ways to stay cool.\n\nAdditional details for this air quality alert are available at\nwww.aqmd.gov/advisory. Information on the South Coast AQMD Check\nBefore You Burn program is available at www.aqmd.gov/cbyb.",
+        "messageType": "Alert",
+        "status": "Actual"
+      }
+    }
+  ]
+}

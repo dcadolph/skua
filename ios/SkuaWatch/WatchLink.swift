@@ -143,6 +143,7 @@ final class WatchLink: NSObject, WCSessionDelegate {
         WidgetCenter.shared.reloadAllTimelines()
         WatchKinds.relevant.forEach { WidgetCenter.shared.invalidateRelevance(ofKind: $0) }
         store?.show(stored)
+        WatchStore.checkWarnings(lat: stored.lat, lon: stored.lon)
         alerting = Task { await alert(stored) }
     }
 

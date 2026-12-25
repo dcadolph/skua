@@ -49,8 +49,9 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
 
     // refresh fetches a new forecast unless the cached one is still fresh, or
     // always when force is set. A debug capture given -SkuaWatchFixture
-    // replays the fixture instead.
-    func refresh(force: Bool = false) async {
+    // replays the fixture instead. The warnings are asked for alongside, never
+    // ahead of it, and byHand says a person asked, which passes their limit.
+    func refresh(force: Bool = false, byHand: Bool = false) async {
         guard !busy else { return }
         busy = true
         defer {
@@ -79,6 +80,8 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         if !force, let cached = WatchCache.load(), Date().timeIntervalSince(cached.fetchedAt) < WatchCache.freshFor {
             show(cached)
             schedule(after: cached.forecast)
+            // The complications refresh this cache without asking for warnings.
+            Self.checkWarnings(lat: cached.lat, lon: cached.lon, byHand: byHand)
             return
         }
         let cached = WatchCache.load()
@@ -93,6 +96,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
         placeless = false
         WatchCache.hasPlace = true
+        Self.checkWarnings(lat: lat, lon: lon, byHand: byHand)
         do {
             let near = cached.map { abs($0.lat - lat) < 0.05 && abs($0.lon - lon) < 0.05 } ?? false
             let fc = AirReads.carry(
@@ -118,6 +122,13 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
+    // checkWarnings asks for a place's official warnings, except in a test run
+    // or a capture, which stay off the network.
+    static func checkWarnings(lat: Double, lon: Double, byHand: Bool = false) {
+        guard !isTest, !isFixture else { return }
+        WatchWarnings.shared.check(lat: lat, lon: lon, byHand: byHand)
+    }
+
     // fixedPlace is the place the watch follows when it is not its own
     // location: the phone's shown place or a saved one, nil for here, and nil
     // when it follows the phone and the phone has not said where it is yet.
@@ -135,6 +146,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         forecast = stored.forecast
         place = stored.place
         placeless = false
+        WatchWarnings.shared.show(lat: stored.lat, lon: stored.lon)
     }
 
     // schedule asks watchOS for the next background refresh: in about 15
@@ -152,6 +164,15 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     static var isFixture: Bool {
         #if DEBUG
         return ProcessInfo.processInfo.arguments.contains("-SkuaWatchFixture")
+        #else
+        return false
+        #endif
+    }
+
+    // isTest reports whether the app is hosting its unit tests.
+    static var isTest: Bool {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
         #else
         return false
         #endif

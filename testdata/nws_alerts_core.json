@@ -1,0 +1,70 @@
+{
+  "alerts": [
+    {
+      "event": "Blizzard Warning",
+      "headline": "Blizzard Warning issued December 24 at 3:52PM AKST until December 25 at 3:00AM AKST by NWS Fairbanks AK",
+      "severity": "Extreme",
+      "urgency": "Expected",
+      "area": "Shishmaref; Bering Strait Coast",
+      "onset": "2026-12-25T00:52:00Z",
+      "ends": "2026-12-25T12:00:00Z",
+      "description": "* WHAT...Blizzard conditions. Additional snow accumulations of one",
+      "instruction": "Travel should be restricted to emergencies only. If you must travel,\nhave a winter survival kit with you. If you get stranded, stay with\nyour vehicle. Visit 511.alaska.gov or call 5 1 1 for the latest road\nconditions."
+    },
+    {
+      "event": "Flood Warning",
+      "headline": "Flood Warning issued December 24 at 8:40PM EST until December 25 at 7:00AM EST by NWS Mount Holly NJ",
+      "severity": "Severe",
+      "urgency": "Immediate",
+      "area": "Morris, NJ",
+      "onset": "2026-12-25T01:40:00Z",
+      "ends": "2026-12-25T12:00:00Z",
+      "description": "...The Flood Warning continues for the following rivers in New",
+      "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nMotorists should not attempt to drive around barricades or drive cars\nthrough flooded areas.\n\nBe especially cautious at night when it is harder to recognize the\ndangers of flooding.\n\nAdditional information is available at www.weather.gov/phi.\n\nThe next statement will be issued Friday morning by 700 AM EST."
+    },
+    {
+      "event": "Heavy Freezing Spray Warning",
+      "headline": "Heavy Freezing Spray Warning issued December 24 at 3:49PM AKST until December 25 at 5:00PM AKST by NWS Fairbanks AK",
+      "severity": "Severe",
+      "urgency": "Expected",
+      "area": "Southwest of Saint Lawrence Island from 15 to 100 NM",
+      "onset": "2026-12-25T00:00:00Z",
+      "ends": "2026-12-26T02:00:00Z",
+      "description": "Northwestern Alaska Coastal Waters out 100 NM",
+      "instruction": ""
+    },
+    {
+      "event": "Special Weather Statement",
+      "headline": "Special Weather Statement issued December 24 at 8:37PM EST by NWS Louisville KY",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "area": "Bullitt; Jefferson; Oldham; Henry; Shelby; Spencer",
+      "onset": "2026-12-25T01:37:00Z",
+      "ends": "2026-12-25T02:00:00Z",
+      "description": "At 837 PM EST, Broadcast media reported snow showers along a line",
+      "instruction": "Monitor the weather situation closely and be alert for threatening\nweather conditions.\n\nConditions can deteriorate rapidly in winter weather situations. Be\nprepared for snow covered roads. Slow down and allow extra time when\ntraveling."
+    },
+    {
+      "event": "Special Weather Statement",
+      "headline": "Special Weather Statement issued December 24 at 8:34PM EST by NWS Mount Holly NJ",
+      "severity": "Moderate",
+      "urgency": "Expected",
+      "area": "Carbon; Monroe",
+      "onset": "2026-12-25T01:34:00Z",
+      "ends": "2026-12-25T12:00:00Z",
+      "description": "There is potential for slippery roads developing overnight into",
+      "instruction": ""
+    },
+    {
+      "event": "Air Quality Alert",
+      "headline": "Air Quality Alert issued December 24 at 12:53PM PST by NWS Los Angeles/Oxnard CA",
+      "severity": "Unknown",
+      "urgency": "Unknown",
+      "area": "Calabasas and Agoura Hills; Catalina and Santa Barbara Islands; Eastern San Fernando Valley; Eastern Santa Monica Mountains Recreational Area; Los Angeles County Beaches; Los Angeles County Inland Coast including Downtown Los Angeles; Los Angeles County San Gabriel Valley; Malibu Coast; Palos Verdes Hills; Santa Clarita Valley; Santa Susana Mountains; Western San Fernando Valley; Western Santa Monica Mountains Recreational Area",
+      "onset": "2026-12-24T20:53:00Z",
+      "ends": "2026-12-26T08:00:00Z",
+      "description": "* WHAT...The South Coast AQMD has extended a mandatory wood-burning",
+      "instruction": "To protect your health, check current and forecasted air quality\nlevels at www.aqmd.gov or download the mobile app at\nwww.aqmd.gov/mobileapp. When air quality is poor in your area,\nlimited extended or intense outdoor activity and remain inside with\nwindows and doors closed. Run your air conditioner and/or an air\npurifier and avoid using devices that bring in outside air like a\nswamp cooler or whole house fan if you have other ways to stay cool.\n\nAdditional details for this air quality alert are available at\nwww.aqmd.gov/advisory. Information on the South Coast AQMD Check\nBefore You Burn program is available at www.aqmd.gov/cbyb."
+    }
+  ]
+}

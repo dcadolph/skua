@@ -2,10 +2,12 @@ package skua
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"testing"
 	"time"
 
@@ -88,6 +90,35 @@ func TestNWSAlerts(t *testing.T) {
 	}}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Errorf("alerts mismatch (-want +got):\n%s", diff)
+	}
+}
+
+// TestNWSAlertsRecorded reads a recorded answer into the shared golden file,
+// which the watch's own decoder is held to as well.
+func TestNWSAlertsRecorded(t *testing.T) {
+	t.Parallel()
+	body, err := os.ReadFile("testdata/nws_alerts.json")
+	if err != nil {
+		t.Fatalf("read answer: %v", err)
+	}
+	golden, err := os.ReadFile("testdata/nws_alerts_core.json")
+	if err != nil {
+		t.Fatalf("read golden: %v", err)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write(body)
+	}))
+	defer srv.Close()
+	got, err := NewNWSAlerts(WithAlertsBaseURL(srv.URL)).Alerts(context.Background(), Location{Lat: 40.8, Lon: -74.5})
+	if err != nil {
+		t.Fatalf("Alerts: %v", err)
+	}
+	out, err := json.MarshalIndent(got, "", "  ")
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if diff := cmp.Diff(string(golden), string(out)+"\n"); diff != "" {
+		t.Errorf("golden mismatch (-want +got):\n%s", diff)
 	}
 }
 
