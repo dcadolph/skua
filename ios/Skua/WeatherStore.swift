@@ -93,14 +93,19 @@ final class WeatherStore: ObservableObject {
     // previous is yesterday's last forecast at the coordinate as JSON, empty when
     // the app was not opened here yesterday.
     private var previous = ""
+    // feeds are the requests a load makes.
+    private let feeds: WeatherFeeds
+    // post notifies of the severe ones among some warnings, and reports whether
+    // nothing due was left unposted.
+    private let post: (_ alerts: [WeatherAlert], _ place: String) async -> Bool
     // history is the last month of weather at the coordinate, as JSON for the
     // voice's notebook facts, empty when it could not be fetched.
     private var history = ""
 
     // load fetches every panel's data concurrently for the active coordinate. The
     // forecast comes from WeatherKit when it answers and Open-Meteo otherwise, and
-    // the voice is spoken from that same forecast once it lands. With no place
-    // it fetches nothing.
+    // the voice is spoken from that same forecast once it lands. The warnings wait
+    // for none of the others. With no place it fetches nothing.
     func load(level: String, next: CalEvent? = nil) async {
         guard let place = coordinate else { return }
         failed = false
@@ -110,18 +115,18 @@ final class WeatherStore: ObservableObject {
         let lat = place.latitude
         let lon = place.longitude
         let client = SkuaClient.shared
-        async let fc = WeatherKitProvider.forecastWithFallback(lat: lat, lon: lon)
-        async let aq = client.airQuality(lat: lat, lon: lon)
-        async let al = client.alertsJSON(lat: lat, lon: lon)
-        async let rd = client.radar()
-        async let td = client.tides(lat: lat, lon: lon)
-        async let lt = client.lightning(lat: lat, lon: lon)
-        async let au = client.aurora(lat: lat, lon: lon)
-        async let mr = client.marine(lat: lat, lon: lon)
+        async let fc = feeds.forecast(lat, lon)
+        async let aq = feeds.air(lat, lon)
+        async let warned: Void = loadWarnings(at: place)
+        async let rd = feeds.radar()
+        async let td = feeds.tides(lat, lon)
+        async let lt = feeds.lightning(lat, lon)
+        async let au = feeds.aurora(lat, lon)
+        async let mr = feeds.marine(lat, lon)
         let md = Calendar.current.dateComponents([.month, .day], from: Date())
-        async let ft = client.fact(month: md.month ?? 1, day: md.day ?? 1)
-        async let hs = client.history(lat: lat, lon: lon)
-        async let wl = client.wildlifeJSON(lat: lat, lon: lon)
+        async let ft = feeds.fact(md.month ?? 1, md.day ?? 1)
+        async let hs = feeds.history(lat, lon)
+        async let wl = feeds.wildlife(lat, lon)
         do {
             let got = try await fc
             guard isOn(place) else { return }
@@ -152,13 +157,9 @@ final class WeatherStore: ObservableObject {
             failed = true
         }
         let month = (try? await hs) ?? ""
-        let warnings = try? await al
+        await warned
         guard isOn(place) else { return }
         history = month
-        takeWarnings(warnings)
-        // The rest of the load can take a while, and the app can be put away.
-        await postWarnings()
-        guard isOn(place) else { return }
         await reloadVoice(level: level, next: next, notes: false)
         let (gotAir, gotRadar, gotTides) = (try? await aq, try? await rd, try? await td)
         guard isOn(place) else { return }
@@ -177,6 +178,15 @@ final class WeatherStore: ObservableObject {
         await reloadNotes(level: level)
         guard isOn(place) else { return }
         await postLightning()
+    }
+
+    // loadWarnings checks for warnings at a place, and shows and posts them as
+    // soon as they come, so no other service holds one back.
+    private func loadWarnings(at place: CLLocationCoordinate2D) async {
+        let got = try? await feeds.warnings(place.latitude, place.longitude)
+        guard isOn(place) else { return }
+        takeWarnings(got)
+        await postWarnings()
     }
 
     // takeWarnings applies a check for warnings, nil when it failed. A failed
@@ -226,10 +236,10 @@ final class WeatherStore: ObservableObject {
         guard isDeviceFix || !Notifier.knowsOwnPlace else { return }
         #if os(iOS)
         let checked = isDeviceFix && !warningsUnchecked ? coordinate : nil
-        let posted = await Notifier.notify(alerts: alerts, place: placeName)
+        let posted = await post(alerts, placeName)
         if posted, let checked { WatchLink.shared.warningsChecked(lat: checked.latitude, lon: checked.longitude) }
         #else
-        await Notifier.notify(alerts: alerts, place: placeName)
+        _ = await post(alerts, placeName)
         #endif
     }
 
@@ -435,8 +445,13 @@ final class WeatherStore: ObservableObject {
     }
 
     // init starts on the last place shown, so a relaunch opens where it left
-    // off, and on no place at all the first time.
-    init() {
+    // off, and on no place at all the first time. It loads from feeds and posts
+    // warnings with post.
+    init(feeds: WeatherFeeds = .live,
+         post: @escaping (_ alerts: [WeatherAlert], _ place: String) async -> Bool = {
+             await Notifier.notify(alerts: $0, place: $1)
+         }) {
+        (self.feeds, self.post) = (feeds, post)
         let last = SharedStore.lastLocation()
         coordinate = last.map { CLLocationCoordinate2D(latitude: $0.lat, longitude: $0.lon) }
         placeName = last?.name ?? ""

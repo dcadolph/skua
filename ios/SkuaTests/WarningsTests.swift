@@ -26,6 +26,54 @@ final class WarningsTests: XCTestCase {
         return s
     }
 
+    // Held is an answer that has not come, until it is let go and fails.
+    private actor Held {
+        // open reports whether it was let go.
+        private var open = false
+        // waiting resumes whoever waits for it.
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+
+        // answer waits to be let go, then fails.
+        func answer<T>() async throws -> T {
+            if !open { await withCheckedContinuation { waiting.append($0) } }
+            throw URLError(.timedOut)
+        }
+
+        // letGo ends the wait.
+        func letGo() {
+            open = true
+            waiting.forEach { $0.resume() }
+            waiting = []
+        }
+    }
+
+    // testWarningsWaitForNothing checks a warning is on the page and offered for
+    // posting while the forecast, the history, and the wildlife are still out.
+    func testWarningsWaitForNothing() async throws {
+        let held = Held()
+        let json = try reply([("Tornado Warning", Date().addingTimeInterval(1800))])
+        let feeds = WeatherFeeds(
+            forecast: { _, _ in try await held.answer() }, air: { _, _ in throw URLError(.timedOut) },
+            warnings: { _, _ in json }, radar: { throw URLError(.timedOut) },
+            tides: { _, _ in throw URLError(.timedOut) }, lightning: { _, _ in throw URLError(.timedOut) },
+            aurora: { _, _ in throw URLError(.timedOut) }, marine: { _, _ in throw URLError(.timedOut) },
+            fact: { _, _ in throw URLError(.timedOut) }, history: { _, _ in try await held.answer() },
+            wildlife: { _, _ in try await held.answer() })
+        var offered: [[String]] = []
+        let s = WeatherStore(feeds: feeds) { alerts, _ in
+            offered.append(alerts.map(\.event))
+            return true
+        }
+        s.use(austin, name: "Austin", deviceFix: true)
+        let load = Task { await s.load(level: "off") }
+        for _ in 0..<30 where offered.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(s.alerts.map(\.event), ["Tornado Warning"])
+        XCTAssertEqual(offered, [["Tornado Warning"]])
+        await held.letGo()
+        await load.value
+        XCTAssertEqual(offered, [["Tornado Warning"]], "offered once a load")
+    }
+
     // testFailedCheckKeepsTheWarning checks a check that fails leaves a standing
     // warning up.
     func testFailedCheckKeepsTheWarning() throws {
