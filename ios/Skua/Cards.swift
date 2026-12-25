@@ -691,6 +691,27 @@ struct FactCard: View {
     }
 }
 
+// AlertsSection is the alerts card, when there is anything on it, with a line
+// under it after a check for warnings that failed.
+struct AlertsSection: View {
+    // alerts are the standing warnings.
+    let alerts: [WeatherAlert]
+    // unchecked reports that the last check failed.
+    let unchecked: Bool
+
+    var body: some View {
+        if !alerts.isEmpty {
+            AlertsCard(alerts: alerts)
+        }
+        if unchecked {
+            Text("Couldn't check for warnings.")
+                .typeFont(size: 12, relativeTo: .footnote)
+                .foregroundStyle(Theme.pageMuted)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 // AlertsCard lists active severe weather alerts.
 struct AlertsCard: View {
     let alerts: [WeatherAlert]

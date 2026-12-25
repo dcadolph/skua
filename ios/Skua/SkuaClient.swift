@@ -129,6 +129,24 @@ struct SkuaClient {
         (try? decoder.decode(Alerts.self, from: Data(json.utf8)))?.alerts ?? []
     }
 
+    // readsAlerts reports whether JSON is an alert set, an empty one included.
+    static func readsAlerts(_ json: String) -> Bool {
+        (try? decoder.decode(Alerts.self, from: Data(json.utf8))) != nil
+    }
+
+    // standingAlerts drops the alerts that have ended from alerts JSON and keeps
+    // the rest as the core wrote them.
+    static func standingAlerts(_ json: String, now: Date) -> String {
+        let read = decodeAlerts(json)
+        guard read.contains(where: { !$0.stands(at: now) }),
+              let whole = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+              let list = whole["alerts"] as? [Any], list.count == read.count
+        else { return json }
+        let left = zip(list, read).filter { $0.1.stands(at: now) }.map(\.0)
+        guard let data = try? JSONSerialization.data(withJSONObject: ["alerts": left]) else { return json }
+        return String(decoding: data, as: UTF8.self)
+    }
+
     // warningVoice returns the flat line for the most severe active warning,
     // nil when no warning is active. The end time is spoken in the place's zone.
     func warningVoice(alertsJSON: String) async throws -> Voice? {

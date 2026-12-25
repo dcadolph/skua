@@ -355,6 +355,14 @@ struct WeatherAlert: Codable, Identifiable {
     let description: String
     let instruction: String
     var id: String { event + area + headline }
+
+    // end is when the hazard ends, nil when none is stated, which the core
+    // sends as the year 1.
+    var end: Date? { ends.timeIntervalSince1970 > 0 ? ends : nil }
+
+    // stands reports whether the warning still holds at a moment. One with no
+    // stated end stands until a check says otherwise.
+    func stands(at now: Date) -> Bool { end.map { $0 > now } ?? true }
 }
 
 // Alerts is the set of active alerts, most severe first.

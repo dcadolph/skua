@@ -42,7 +42,8 @@ enum Notifier {
     static func notify(alerts: [WeatherAlert], place: String) async {
         guard !TestRun.isOn else { return }
         guard UserDefaults.standard.object(forKey: "skua.notify") as? Bool ?? true else { return }
-        let severe = alerts.filter { $0.severity == "Severe" || $0.severity == "Extreme" }
+        let now = Date()
+        let severe = alerts.filter { ($0.severity == "Severe" || $0.severity == "Extreme") && $0.stands(at: now) }
         guard !severe.isEmpty, await Permission.alerts() == .allowed else { return }
         var seen = Set(UserDefaults.standard.stringArray(forKey: seenKey) ?? [])
         for a in severe where !seen.contains(a.id) {

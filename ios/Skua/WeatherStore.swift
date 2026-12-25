@@ -13,6 +13,9 @@ final class WeatherStore: ObservableObject {
     @Published var air: AirQuality?
     // alerts is the active alert set.
     @Published var alerts: [WeatherAlert] = []
+    // warningsUnchecked reports that the last check for warnings failed, so what
+    // is shown may be out of date.
+    @Published private(set) var warningsUnchecked = false
     // warningActive is true while a warning has the voice, which then speaks only
     // the flat instructions with no art and no correction.
     @Published var warningActive = false
@@ -32,8 +35,12 @@ final class WeatherStore: ObservableObject {
     // outings returns the calendar events and plans to read event notes for,
     // set by whoever owns those stores. It is read once per refresh.
     var outings: @MainActor () -> (events: [CalEvent], plans: [Plan]) = { ([], []) }
-    // alertsJSON is the active alert set as the core sent it.
+    // alertsJSON is the standing alert set as the core sent it.
     private var alertsJSON = ""
+    // expiry waits for the next standing warning to end.
+    private var expiry: Task<Void, Never>?
+    // spoken is what the voice was last asked for, to ask again when a warning ends.
+    private var spoken: (level: String, next: CalEvent?)?
     // radar is the radar frame index.
     @Published var radar: Radar?
     // tides is the nearest coast's high and low water, nil when inland or unloaded.
@@ -145,11 +152,10 @@ final class WeatherStore: ObservableObject {
             failed = true
         }
         let month = (try? await hs) ?? ""
-        let warnings = (try? await al) ?? ""
+        let warnings = try? await al
         guard isOn(place) else { return }
         history = month
-        alertsJSON = warnings
-        alerts = SkuaClient.decodeAlerts(alertsJSON)
+        takeWarnings(warnings)
         await reloadVoice(level: level, next: next, notes: false)
         let (gotAir, gotRadar, gotTides) = (try? await aq, try? await rd, try? await td)
         guard isOn(place) else { return }
@@ -168,6 +174,34 @@ final class WeatherStore: ObservableObject {
         await reloadNotes(level: level)
         guard isOn(place) else { return }
         await postWarnings()
+    }
+
+    // takeWarnings applies a check for warnings, nil when it failed. A failed
+    // check keeps the warnings already here, since no answer is not an all clear.
+    func takeWarnings(_ json: String?) {
+        if let json, SkuaClient.readsAlerts(json) {
+            alertsJSON = json
+            warningsUnchecked = false
+        } else {
+            warningsUnchecked = true
+        }
+        dropEnded()
+    }
+
+    // dropEnded takes down the warnings that have ended and waits for the next
+    // one to end.
+    func dropEnded(now: Date = Date()) {
+        alertsJSON = SkuaClient.standingAlerts(alertsJSON, now: now)
+        alerts = SkuaClient.decodeAlerts(alertsJSON)
+        expiry?.cancel()
+        expiry = nil
+        guard let next = alerts.compactMap(\.end).min() else { return }
+        expiry = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(max(0, next.timeIntervalSinceNow)))
+            guard !Task.isCancelled, let self else { return }
+            self.dropEnded()
+            if let spoken = self.spoken { await self.reloadVoice(level: spoken.level, next: spoken.next, notes: false) }
+        }
     }
 
     // postRain schedules the rain alert a forecast calls for, for the device's
@@ -223,7 +257,8 @@ final class WeatherStore: ObservableObject {
         (tides, lightning, aurora, marine, correction) = (nil, nil, nil, nil, nil)
         (alerts, fieldNotes, changes, eventNotes) = ([], [], [], [:])
         (alertsJSON, wildlifeJSON, notesJSON, previous, history) = ("", "", "[]", "", "")
-        (warningActive, failed) = (false, false)
+        (warningActive, failed, warningsUnchecked) = (false, false, false)
+        expiry?.cancel()
     }
 
     // reloadIfStale reloads when the shown forecast is older than staleAfter, so
@@ -239,6 +274,7 @@ final class WeatherStore: ObservableObject {
     // outranks every voice. It makes no fetch and leaves
     // the voice alone when there is no forecast yet.
     func reloadVoice(level: String, next: CalEvent? = nil, notes: Bool = true) async {
+        spoken = (level, next)
         guard let forecast, let place = coordinate else { return }
         let ev = Self.voiceEvent(next)
         let client = SkuaClient.shared

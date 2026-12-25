@@ -268,9 +268,7 @@ struct ContentView: View {
                 }
               }
               .background(alignment: .bottom) { SkyBand(scene: skyScene, bleed: 16, gap: 14) }
-                if !store.alerts.isEmpty {
-                    AlertsCard(alerts: store.alerts)
-                }
+                AlertsSection(alerts: store.alerts, unchecked: store.warningsUnchecked)
                 if store.warnedHere {
                     AlertsAsk()
                 }

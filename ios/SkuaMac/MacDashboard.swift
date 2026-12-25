@@ -69,9 +69,7 @@ struct MacForecastView: View {
                             SkyBand(scene: skyScene, bleed: (geo.size.width - width) / 2, gap: 18)
                         }
                         if let fc = store.forecast {
-                            if !store.alerts.isEmpty {
-                                AlertsCard(alerts: store.alerts)
-                            }
+                            AlertsSection(alerts: store.alerts, unchecked: store.warningsUnchecked)
                             if store.warnedHere {
                                 AlertsAsk().frame(maxWidth: Self.askWidth)
                             }
