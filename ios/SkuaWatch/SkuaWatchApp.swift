@@ -69,59 +69,58 @@ struct WatchRoot: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            if let gallery = WatchStore.galleryPage, store.refreshed, let stored = WatchCache.load() {
-                #if DEBUG
-                if gallery == "settings" {
-                    SettingsView()
-                } else {
-                    Gallery(stored: stored, key: gallery)
-                }
-                #endif
-            } else if let fc = store.forecast {
-                TabView(selection: $page) {
-                    NowPage(fc: fc, place: store.place, warnings: warnings.standing, unchecked: warnings.unchecked,
-                            again: store.again)
-                        .toolbar {
-                            ToolbarItem(placement: .topBarLeading) {
-                                NavigationLink(value: Self.settingsPath) {
-                                    Image(systemName: "gearshape")
-                                }
-                                .accessibilityLabel("Settings")
-                            }
-                        }
-                        .tag(0)
-                    if Nowcast.hasPrecip(fc) {
-                        RainPage(fc: fc).tag(1)
-                    }
-                    HoursPage(fc: fc).tag(2)
-                    DaysPage(fc: fc).tag(3)
-                }
-                .tabViewStyle(.verticalPage)
+            // The pages pushed over it open with or without a forecast.
+            content
                 .navigationDestination(for: String.self) { to in
                     if to == Self.warningsPath { WarningsPage(warnings: warnings, again: store.again) } else { SettingsView() }
                 }
-                .onAppear { openPending(fc) }
-                .onChange(of: store.refreshed) { _, done in if done { openPending(fc) } }
-            } else if store.placeless {
-                Text("Choose a place on your iPhone, or turn on location for Skua.")
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 8)
-            } else if store.failed {
-                VStack(spacing: 8) {
-                    Image(systemName: "cloud.slash")
-                        .font(.title2)
-                        .foregroundStyle(Theme.muted)
-                    Text("No weather yet.")
-                    Button("Try again") { Task { await store.refresh(force: true, byHand: true) } }
-                }
-            } else {
-                ProgressView()
-            }
         }
         .onOpenURL { url in
             guard let target = WatchRoute.parse(url) else { return }
             pending = target
             if let fc = store.forecast { openPending(fc) }
+        }
+    }
+
+    // content is the pages, or what stands in for them without a forecast.
+    @ViewBuilder private var content: some View {
+        if let gallery = WatchStore.galleryPage, store.refreshed, let stored = WatchCache.load() {
+            #if DEBUG
+            if gallery == "settings" {
+                SettingsView()
+            } else {
+                Gallery(stored: stored, key: gallery)
+            }
+            #endif
+        } else if let fc = store.forecast {
+            TabView(selection: $page) {
+                NowPage(fc: fc, place: store.place, warnings: warnings, again: store.again)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            NavigationLink(value: Self.settingsPath) {
+                                Image(systemName: "gearshape")
+                            }
+                            .accessibilityLabel("Settings")
+                        }
+                    }
+                    .tag(0)
+                if Nowcast.hasPrecip(fc) {
+                    RainPage(fc: fc).tag(1)
+                }
+                HoursPage(fc: fc).tag(2)
+                DaysPage(fc: fc).tag(3)
+            }
+            .tabViewStyle(.verticalPage)
+            .onAppear { openPending(fc) }
+            .onChange(of: store.refreshed) { _, done in if done { openPending(fc) } }
+        } else if store.placeless {
+            Text("Choose a place on your iPhone, or turn on location for Skua.")
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 8)
+        } else {
+            NoWeatherPage(failed: store.failed, warnings: warnings) {
+                Task { await store.refresh(force: true, byHand: true) }
+            }
         }
     }
 

@@ -65,4 +65,22 @@ final class WarningWordsTests: XCTestCase {
         XCTAssertEqual(WarningWords.advice(told), "Turn around, don't drown.\n\nStay home.")
         XCTAssertEqual(WarningWords.advice(warning("Flood Warning", hours: 1)), "Flood Warning issued")
     }
+
+    // testElsewhere checks what VoiceOver adds when the page shows another
+    // place, and that the end is told on the warned place's clock.
+    func testElsewhere() throws {
+        let one = [warning("Tornado Warning", hours: 12.75)]
+        let west = WarningClock(zone: try XCTUnwrap(TimeZone(identifier: "America/Los_Angeles")))
+        XCTAssertEqual(
+            plain(WarningWords.spoken(one, now: now, elsewhere: "Where you are now")),
+            "Tornado Warning, until 6:45 PM. Where you are now.")
+        XCTAssertEqual(
+            plain(WarningWords.spoken(one, now: now, on: west, elsewhere: "For Eugene")),
+            "Tornado Warning, until 4:45 PM. For Eugene.")
+        XCTAssertEqual(plain(WarningWords.until(one[0], now: now, on: west)), "Until 4:45 PM")
+        // 1:00 AM on Saturday in Austin is still Friday in Eugene.
+        XCTAssertEqual(plain(WarningWords.until(warning("Flood Warning", hours: 19), now: now, on: west)), "Until 11:00 PM")
+        let stated = WarningClock(zone: west.zone, stated: true)
+        XCTAssertEqual(plain(WarningWords.until(one[0], now: now, on: stated)), "Until 4:45 PM PST")
+    }
 }

@@ -238,4 +238,49 @@ final class WatchWarningsTests: XCTestCase {
         XCTAssertTrue(w.standing.isEmpty)
         XCTAssertFalse(w.unchecked)
     }
+
+    // testWarningsNeverWaitForTheWeather checks a place moved to shows its
+    // warnings before its forecast lands, says which place they are for, and
+    // tells their times on that place's clock.
+    func testWarningsNeverWaitForTheWeather() async throws {
+        let east = try XCTUnwrap(TimeZone(identifier: "America/New_York"))
+        let w = desk(Service([[], [warning("Tornado Warning", ends: nil)]]))
+        w.show(lat: austin.lat, lon: austin.lon)
+        w.check(lat: austin.lat, lon: austin.lon)
+        await w.asking?.value
+        w.follow(.init(lat: austin.lat + 0.01, lon: austin.lon, zone: .current))
+        XCTAssertNil(w.elsewhere, "the forecast on screen still holds there")
+        let spot = WatchWarnings.Spot(lat: miami.lat, lon: miami.lon, name: "Miami")
+        w.follow(spot)
+        w.check(lat: miami.lat, lon: miami.lon)
+        await w.asking?.value
+        XCTAssertEqual(w.standing.map(\.event), ["Tornado Warning"])
+        XCTAssertEqual(w.elsewhere?.words, "For Miami")
+        XCTAssertEqual(w.clock, .unsure)
+        w.learn(east, for: spot)
+        XCTAssertEqual(w.clock, WarningClock(zone: east))
+        w.show(lat: miami.lat, lon: miami.lon)
+        XCTAssertEqual(w.standing.map(\.event), ["Tornado Warning"])
+        XCTAssertNil(w.elsewhere)
+        XCTAssertEqual(w.clock, .shownPlace)
+        w.follow(.init(lat: austin.lat, lon: austin.lon, zone: .current))
+        XCTAssertEqual(w.elsewhere?.words, "Where you are now")
+        w.learn(east, for: spot)
+        XCTAssertEqual(w.clock, WarningClock(zone: .current), "a late zone for an old place is dropped")
+    }
+
+    // testWarningsWithNoForecast checks warnings stand before any forecast, with
+    // nothing on screen to tell them apart from.
+    func testWarningsWithNoForecast() async {
+        let w = desk(Service([[warning("Tornado Warning", ends: nil)], nil]))
+        w.follow(.init(lat: austin.lat, lon: austin.lon, zone: .current))
+        w.check(lat: austin.lat, lon: austin.lon)
+        await w.asking?.value
+        XCTAssertEqual(w.standing.map(\.event), ["Tornado Warning"])
+        XCTAssertNil(w.elsewhere)
+        w.check(lat: austin.lat, lon: austin.lon, byHand: true)
+        await w.asking?.value
+        XCTAssertEqual(w.standing.count, 1)
+        XCTAssertTrue(w.unchecked)
+    }
 }

@@ -11,16 +11,14 @@ struct NowPage: View {
     let fc: Forecast
     // place is the forecast place's name, empty when unknown.
     let place: String
-    // warnings are the standing official warnings, most severe first.
-    var warnings: [WeatherAlert] = []
-    // unchecked reports that the last check for warnings failed.
-    var unchecked = false
+    // warnings are the official warnings, standing and checked or not.
+    @ObservedObject var warnings: WatchWarnings
     // again is the check the page's foot runs when it is tapped.
     let again: CheckAgain
 
     var body: some View {
         Group {
-            if warnings.isEmpty, !unchecked {
+            if warnings.standing.isEmpty, !warnings.unchecked {
                 page(.nothing)
             } else {
                 ViewThatFits(in: .vertical) {
@@ -84,10 +82,7 @@ struct NowPage: View {
                         .accessibilityLabel("Bonxie dressed for the weather")
                 }
             }
-            if !warnings.isEmpty {
-                NavigationLink(value: WatchRoot.warningsPath) { WarningLine(alerts: warnings) }
-                    .buttonStyle(.plain)
-            }
+            WarningLine(warnings: warnings)
             if keeps(.rain), let rain = rainLine {
                 Label(rain, systemImage: "umbrella.fill")
                     .font(.footnote)
@@ -96,7 +91,7 @@ struct NowPage: View {
             }
             Spacer(minLength: 0)
             if keeps(.air) { AirLine(fc: fc, now: Date()) }
-            CheckLine(fc: fc, unchecked: unchecked, aged: keeps(.age), again: again)
+            CheckLine(fc: fc, unchecked: warnings.unchecked, aged: keeps(.age), again: again)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -107,6 +102,48 @@ struct NowPage: View {
         switch Nowcast.outlook(fc) {
         case .starts, .falling: return Nowcast.sentence(fc)
         case .dry, .unknown: return nil
+        }
+    }
+}
+
+// NoWeatherPage stands in until there is a forecast: a wait, or word that none
+// came. A warning never waits for the weather, so it leads here too.
+struct NoWeatherPage: View {
+    // failed reports that the forecast did not come.
+    let failed: Bool
+    // warnings are the official warnings, standing and checked or not.
+    @ObservedObject var warnings: WatchWarnings
+    // retry asks for the forecast and the warnings again.
+    let retry: () -> Void
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            page(cloud: true)
+            page(cloud: false)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    // page lays the screen out, with the cloud when there is room.
+    private func page(cloud: Bool) -> some View {
+        VStack(spacing: 8) {
+            WarningLine(warnings: warnings)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Spacer(minLength: 0)
+            if failed {
+                if cloud {
+                    Image(systemName: "cloud.slash")
+                        .font(.title2)
+                        .foregroundStyle(Theme.muted)
+                }
+                Text("No weather yet.")
+                if warnings.unchecked { UncheckedLine() }
+                Button("Try again", action: retry)
+            } else {
+                ProgressView().fixedSize()
+                if warnings.unchecked { UncheckedLine() }
+            }
+            Spacer(minLength: 0)
         }
     }
 }

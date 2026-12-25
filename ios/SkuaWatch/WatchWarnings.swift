@@ -8,6 +8,21 @@ final class WatchWarnings: ObservableObject {
     // Ask fetches the warnings at a point.
     typealias Ask = @Sendable (_ lat: Double, _ lon: Double) async throws -> [WeatherAlert]
 
+    // Spot is a place whose warnings are watched before its forecast lands.
+    struct Spot: Equatable {
+        // lat is the latitude.
+        let lat: Double
+        // lon is the longitude.
+        let lon: Double
+        // name is a named place's name, nil for where the person is.
+        var name: String?
+        // zone is the place's time zone, nil while it is not known.
+        var zone: TimeZone?
+
+        // words say which place it is, like "For Eugene".
+        var words: String { name.map { "For \($0)" } ?? "Where you are now" }
+    }
+
     // Kept is the last check, stored beside the forecast.
     struct Kept: Codable {
         // lat is the latitude the warnings are for.
@@ -26,7 +41,7 @@ final class WatchWarnings: ObservableObject {
         // covers reports whether the warnings hold for a point, about two
         // kilometers around the one they were fetched for.
         func covers(_ lat: Double, _ lon: Double) -> Bool {
-            abs(self.lat - lat) < 0.02 && abs(self.lon - lon) < 0.02
+            WatchWarnings.near((self.lat, self.lon), (lat, lon))
         }
     }
 
@@ -40,6 +55,11 @@ final class WatchWarnings: ObservableObject {
     @Published private(set) var standing: [WeatherAlert] = []
     // unchecked reports that the last check for the place shown failed.
     @Published private(set) var unchecked = false
+    // elsewhere is the place the warnings are for when the forecast on screen is
+    // for another one, nil otherwise.
+    @Published private(set) var elsewhere: Spot?
+    // clock is the clock the warnings' times are told on.
+    @Published private(set) var clock = WarningClock.shownPlace
     // asking is the ask on its way, which a background wake waits on.
     private(set) var asking: Task<Void, Never>?
 
@@ -49,8 +69,12 @@ final class WatchWarnings: ObservableObject {
     private let ask: Ask
     // kept is the last check, nil before the first.
     private var kept: Kept?
-    // shown is the point on screen.
-    private var shown: (lat: Double, lon: Double)?
+    // page is the point the forecast on screen is for, nil with none.
+    private var page: (lat: Double, lon: Double)?
+    // followed is the place moved to, until its forecast lands.
+    private var followed: Spot?
+    // shown is the point whose warnings are on screen.
+    private var shown: (lat: Double, lon: Double)? { followed.map { ($0.lat, $0.lon) } ?? page }
     // askingFor is the point of the ask on its way.
     private var askingFor: Kept?
     // expiry waits for the next warning to end.
@@ -71,8 +95,37 @@ final class WatchWarnings: ObservableObject {
 
     // show follows the forecast on screen to its place.
     func show(lat: Double, lon: Double) {
-        shown = (lat, lon)
+        page = (lat, lon)
+        followed = nil
+        place()
+    }
+
+    // follow turns to a place whose forecast is still to come, so its warnings
+    // never wait for the weather.
+    func follow(_ spot: Spot) {
+        followed = spot
+        place()
+    }
+
+    // learn sets the time zone of the place being followed once it is known.
+    func learn(_ zone: TimeZone, for spot: Spot) {
+        guard followed == spot else { return }
+        followed?.zone = zone
+        place()
+    }
+
+    // place works out what to say about where the warnings are for.
+    private func place() {
+        let away = followed.map { f in page.map { !Self.near($0, (f.lat, f.lon)) } ?? true } ?? false
+        clock = away ? followed?.zone.map { WarningClock(zone: $0) } ?? .unsure : .shownPlace
+        elsewhere = away && page != nil ? followed : nil
         refreshStanding()
+    }
+
+    // near reports whether the warnings at one point hold at another, about two
+    // kilometers around it.
+    nonisolated private static func near(_ a: (lat: Double, lon: Double), _ b: (lat: Double, lon: Double)) -> Bool {
+        abs(a.lat - b.lat) < 0.02 && abs(a.lon - b.lon) < 0.02
     }
 
     // check asks for a place's warnings without holding up the caller. It asks

@@ -176,9 +176,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
 
     // takeOver posts what the phone was trusted with, now that it may not post.
     private static func takeOver() {
-        guard let cached = WatchCache.load() else { return }
-        WatchStore.checkWarnings(lat: cached.lat, lon: cached.lon, own: WatchStore.owns(cached))
-        alertNext(cached)
+        WatchStore.recheckWarnings()
+        if let cached = WatchCache.load() { alertNext(cached) }
     }
 
     // alertNext runs the rain alert for a forecast after any still on its way,

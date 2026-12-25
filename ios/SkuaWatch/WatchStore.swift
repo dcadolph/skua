@@ -79,6 +79,15 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
             WatchWarnings.shared.replay(
                 warnings ?? [], failed: UserDefaults.standard.bool(forKey: "SkuaWatchUnchecked"),
                 lat: fixture.lat, lon: fixture.lon)
+            // -SkuaWatchNoWeather stands in for a forecast that never came, and
+            // -SkuaWatchElsewhere for one still showing another place: "here", or
+            // a place's name.
+            if UserDefaults.standard.bool(forKey: "SkuaWatchNoWeather") { (forecast, failed) = (nil, true) }
+            if let to = UserDefaults.standard.string(forKey: "SkuaWatchElsewhere") {
+                WatchWarnings.shared.replay(warnings ?? [], failed: false, lat: fixture.lat + 1, lon: fixture.lon)
+                WatchWarnings.shared.follow(.init(
+                    lat: fixture.lat + 1, lon: fixture.lon, name: to == "here" ? nil : to, zone: .current))
+            }
             WidgetCenter.shared.reloadAllTimelines()
             // -SkuaWatchAlert runs the real alerts on the recording.
             if UserDefaults.standard.bool(forKey: "SkuaWatchAlert") {
@@ -121,6 +130,9 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         WatchCache.hasPlace = true
         let own = fixed.map { WatchSync.warnsFor($0, choice: WatchPrefs.choice, located: Self.located) }
             ?? (loc != nil || cached.map(Self.owns) ?? false)
+        let named = fixed.flatMap { $0.isFix ? nil : $0 }
+        follow(.init(lat: lat, lon: lon, name: named?.name,
+                     zone: named == nil ? .current : named?.zone.flatMap(TimeZone.init(identifier:))))
         Self.checkWarnings(lat: lat, lon: lon, own: own, byHand: byHand)
         do {
             let near = cached.map { abs($0.lat - lat) < 0.05 && abs($0.lon - lon) < 0.05 } ?? false
@@ -143,9 +155,19 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
         } catch {
             Self.log.error("watch forecast failed: \(String(describing: error), privacy: .public)")
             failed = true
-            // The warnings follow the place even when its forecast does not come.
-            WatchWarnings.shared.show(lat: lat, lon: lon)
             schedule(after: forecast)
+        }
+    }
+
+    // follow turns the warnings to a place whose forecast is on its way, and
+    // looks up a named place's time zone when the phone did not send it.
+    private func follow(_ spot: WatchWarnings.Spot) {
+        WatchWarnings.shared.follow(spot)
+        guard spot.zone == nil else { return }
+        Task {
+            let at = CLLocation(latitude: spot.lat, longitude: spot.lon)
+            guard let zone = (try? await CLGeocoder().reverseGeocodeLocation(at))?.first?.timeZone else { return }
+            WatchWarnings.shared.learn(zone, for: spot)
         }
     }
 
@@ -173,11 +195,26 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     // which a background wake waits on.
     private(set) static var warning: Task<Void, Never>?
 
+    // watched is the place last checked for warnings, and whether the watch may
+    // post them, nil before the first check of a launch.
+    private static var watched: (lat: Double, lon: Double, own: Bool)?
+
+    // recheckWarnings checks again where the watch last did, which may be a
+    // place whose forecast has not come, or at the cached forecast's place.
+    static func recheckWarnings() {
+        if let watched {
+            checkWarnings(lat: watched.lat, lon: watched.lon, own: watched.own)
+        } else if let cached = WatchCache.load() {
+            checkWarnings(lat: cached.lat, lon: cached.lon, own: owns(cached))
+        }
+    }
+
     // checkWarnings asks for a place's official warnings, then posts what they
     // call for when own says the place is one to post for. A test run or a
     // capture stays off the network.
     static func checkWarnings(lat: Double, lon: Double, own: Bool, byHand: Bool = false) {
         guard !isTest, !isFixture else { return }
+        watched = (lat, lon, own)
         WatchWarnings.shared.check(lat: lat, lon: lon, byHand: byHand)
         let (earlier, asking) = (warning, WatchWarnings.shared.asking)
         warning = Task {
@@ -299,8 +336,7 @@ final class WatchStore: NSObject, ObservableObject, CLLocationManagerDelegate {
     // warning that came before the answer.
     func requestAlerts() async {
         _ = await Permission.askAlerts()
-        guard let cached = WatchCache.load() else { return }
-        Self.checkWarnings(lat: cached.lat, lon: cached.lon, own: Self.owns(cached))
+        Self.recheckWarnings()
     }
 
     // naming returns the place's name and time zone: the cached ones when the
