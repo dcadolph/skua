@@ -14,6 +14,26 @@ import (
 	"github.com/dcadolph/skua"
 )
 
+// TestCommit checks that the core reports the commit without its mark. It sets a
+// package variable, so it does not run in parallel.
+func TestCommit(t *testing.T) {
+	t.Cleanup(func() { commit = "" })
+	tests := []struct {
+		In         string
+		WantResult string
+	}{{ // Test 0: A stamped build.
+		In: commitMark + "f1b3313", WantResult: "f1b3313",
+	}, { // Test 1: A build with no stamp.
+		In: "", WantResult: "",
+	}}
+	for testNum, test := range tests {
+		commit = test.In
+		if got := Commit(); got != test.WantResult {
+			t.Errorf("test %d: got %q, want %q", testNum, got, test.WantResult)
+		}
+	}
+}
+
 // testForecastJSON encodes a forecast with the given condition and precipitation.
 func testForecastJSON(t *testing.T, condition string, precipMM float64, isDay bool) string {
 	t.Helper()

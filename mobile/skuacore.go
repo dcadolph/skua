@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -19,6 +20,19 @@ import (
 // callTimeout bounds each on-device provider call so a slow network never
 // hangs the caller.
 const callTimeout = 12 * time.Second
+
+// commitMark precedes the commit in the built core, so ios/core.sh can find it.
+const commitMark = "skuacore-commit:"
+
+// commit is the mark and the commit the core was built from. The linker sets it
+// in ios/core.sh, and it is empty in any other build.
+var commit string
+
+// Commit returns the commit the core was built from, or an empty string when
+// the build was not stamped.
+func Commit() string {
+	return strings.TrimPrefix(commit, commitMark)
+}
 
 // newContext returns a background context with the standard call timeout and
 // its cancel function.

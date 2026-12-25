@@ -72,13 +72,13 @@ output, and exit codes are in [docs/kit.md](docs/kit.md).
 
 ```sh
 go test ./...
-gomobile bind -target=ios,iossimulator,macos -iosversion=17.0 -o ios/Frameworks/SkuaCore.xcframework ./mobile
+ios/core.sh build
 cd ios && SKUA_DEV_TEAM=<team id> xcodegen generate
 ```
 
 Then open `ios/Skua.xcodeproj` in Xcode. The `Skua` scheme builds the iPhone app and `SkuaMac`
-builds the Mac app. The framework and the generated project are not tracked
-in git. `gobind` is recorded as a tool in `go.mod`, so `go mod tidy` keeps it.
+builds the Mac app. `ios/core.sh build` runs `gomobile bind` and stamps the framework with the commit
+it came from. The framework and the generated project are not tracked in git. `gobind` is recorded as a tool in `go.mod`, so `go mod tidy` keeps it.
 
 `ios/SkuaShots/shoot.sh [folder]` makes the App Store iPhone and Apple Watch screenshots on
 simulators with no clicks. It installs the apps with a recorded Miami day and a sample calendar,
